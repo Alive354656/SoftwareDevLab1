@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "cli": "tsx src/app/Program.ts",
-    "test": "tsx --test test/**/*.test.ts",
+    "test": "tsx --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
