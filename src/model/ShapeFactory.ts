@@ -1,66 +1,104 @@
-import { Circle } from "./Circle";
-import { ElementData } from "./ElementData";
-import { Ellipse } from "./Ellipse";
-import { Group } from "./Group";
-import { Line } from "./Line";
+import type { ShapeBuilder, ShapeProvider } from "../api";
+import type { ContainerShape } from "./ContainerShape";
+import type { ElementData } from "./ElementData";
 import { ModelError } from "./ModelError";
-import { Rect } from "./Rect";
 import { Shape } from "./Shape";
-import { Text } from "./Text";
 
-interface ShapeKind {
-  readonly usage: string;
-  readonly consumed: ReadonlySet<string>;
-  create(id: string, params: readonly string[]): Shape;
-  fromElement(element: ElementData, id: string): Shape;
-}
-
-export class ShapeFactory {
-  // 待重构：类型名到图形类的映射是另一处按名字分发。
-  // box 一类的图形插件应替换这里，而不是在 CreateCommand 里判断类型。
-  private static readonly kinds = new Map<string, ShapeKind>([
-    ["rect", Rect],
-    ["circle", Circle],
-    ["ellipse", Ellipse],
-    ["line", Line],
-    ["text", Text],
-    ["g", Group],
-  ]);
+export class ShapeFactory implements ShapeBuilder {
+  constructor(private readonly providers: ReadonlyMap<string, ShapeProvider>) {}
 
   supports(type: string): boolean {
-    return ShapeFactory.kinds.has(type);
-  }
-
-  // 读取器只问这张表，自己不再按标签分支。
-  consumedAttributes(tag: string): ReadonlySet<string> {
-    const kind = ShapeFactory.kinds.get(tag);
-    if (kind === undefined) {
-      throw new ModelError(`unsupported element: ${tag}`);
-    }
-    return kind.consumed;
+    return this.providers.has(type);
   }
 
   usage(type: string): string {
-    const kind = ShapeFactory.kinds.get(type);
-    if (kind === undefined) {
-      throw new ModelError(`unknown shape type: ${type} (is the plugin loaded?)`);
-    }
-    return kind.usage;
+    return this.require(type).usage;
   }
 
   create(type: string, id: string, params: readonly string[]): Shape {
-    const kind = ShapeFactory.kinds.get(type);
-    if (kind === undefined) {
-      throw new ModelError(`unknown shape type: ${type} (is the plugin loaded?)`);
-    }
-    return kind.create(id, params);
+    const provider = this.require(type);
+    return this.invoke(type, () => {
+      const shape = provider.create(id, params, Object.freeze({ create: this.create.bind(this) }));
+      this.check(shape, provider, type, id);
+      this.checkSubtree(shape);
+      return shape;
+    });
   }
 
-  createFromElement(element: ElementData, id: string): { shape: Shape; consumed: ReadonlySet<string> } {
-    const kind = ShapeFactory.kinds.get(element.tag);
-    if (kind === undefined) {
+  validateChildren(container: ContainerShape): void {
+    this.invoke(container.typeName, () => container.validateChildren());
+  }
+
+  creationMessage(shape: Shape): string {
+    return this.invoke(shape.typeName, () => {
+      const message = shape.describeCreation();
+      if (!message || typeof message !== "string") {
+        throw new Error("missing creation message");
+      }
+      return message;
+    });
+  }
+
+  createFromElement(
+    element: ElementData,
+    id: string,
+    normalize: (element: ElementData, consumed: ReadonlySet<string>) => ElementData = value => value,
+  ): { shape: Shape; consumed: ReadonlySet<string> } {
+    const marker = element.attribute("data-kind");
+    // 只让显式声明了底层标签的提供者解释元数据。未知标记沿用原生元素的警告。
+    const type = marker && this.providers.get(marker)?.svgTag === element.tag
+      ? marker
+      : element.tag;
+    const provider = this.providers.get(type);
+    if (!provider || (provider.svgTag && provider.svgTag !== element.tag)) {
       throw new ModelError(`unsupported element: ${element.tag}`);
     }
-    return { shape: kind.fromElement(element, id), consumed: kind.consumed };
+    return this.invoke(type, () => {
+      const consumed = type === element.tag ? provider.consumed : new Set([...provider.consumed, "data-kind"]);
+      const shape = provider.fromElement(normalize(element, consumed), id);
+      this.check(shape, provider, type, id);
+      shape.forEachChild(() => {
+        throw new Error("fromElement must not create children");
+      });
+      return { shape, consumed };
+    });
+  }
+
+  // 提供者可以直接构造嵌套部件。只验证 builder.create 的返回值会漏掉这些节点。
+  private checkSubtree(shape: Shape): void {
+    const container = shape.asContainer();
+    if (!container) return;
+    container.forEachChild(child => {
+      this.check(child, this.require(child.typeName), child.typeName, child.id, container);
+      this.checkSubtree(child);
+    });
+    container.validateChildren();
+  }
+
+  private check(
+    shape: Shape, provider: ShapeProvider, type: string, id: string, parent: ContainerShape | null = null,
+  ): void {
+    if (!(shape instanceof Shape) || shape.id !== id || shape.parent !== parent ||
+        shape.typeName !== type || shape.svgTag !== (provider.svgTag ?? type)) {
+      throw new Error("inconsistent shape identity");
+    }
+  }
+
+  private require(type: string): ShapeProvider {
+    const provider = this.providers.get(type);
+    if (!provider) {
+      throw new ModelError(`unknown shape type: ${type} (is the plugin loaded?)`);
+    }
+    return provider;
+  }
+
+  private invoke<T>(type: string, action: () => T): T {
+    try {
+      return action();
+    } catch (error) {
+      if (error instanceof ModelError) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new ModelError(`shape provider failed: ${type} (${reason})`);
+    }
   }
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { EditorSession } from "../src/app/EditorSession";
+import type { EditorSession } from "../src/app/EditorSession";
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
 
 const FLAT_TREE = `svg (800x600)
 ├── rect#bg     x=0 y=0 w=800 h=600 fill=#ffffff
@@ -16,7 +17,7 @@ const GROUPED_TREE = `svg (800x600)
     └── rect#box   x=200 y=80 w=60 h=60 fill=#3366ff`;
 
 function session(): EditorSession {
-  return new EditorSession();
+  return createDefaultRuntime().createSession();
 }
 
 function run(editor: EditorSession, line: string): string[] {

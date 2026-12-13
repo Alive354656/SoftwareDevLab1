@@ -26,13 +26,16 @@ export class FrontCommand extends Command {
     const shape = document.require(this.args[0] ?? "");
     // 后写入文件的后绘制，所以同级末尾才是上层。已经在末尾时快照相同，仍记一次撤销。
     const index = document.siblingCount(shape) - 1;
-    const before = document.captureStructure();
-    document.moveWithinParent(shape, index);
+    const forward = `${shape.label()} brought to front`;
+    const backward = `${shape.label()} z-order restored`;
+    const { before, after } = document.editStructure(() => {
+      document.moveWithinParent(shape, index);
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
-    this.forward = `${shape.label()} brought to front`;
-    this.backward = `${shape.label()} z-order restored`;
+    this.after = after;
+    this.forward = forward;
+    this.backward = backward;
     this.executed = true;
     return { message: this.forward, warnings: [], effect: "record" };
   }

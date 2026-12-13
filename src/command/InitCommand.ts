@@ -5,10 +5,6 @@ import { CommandError } from "./CommandError";
 import type { EditorContext } from "./EditorContext";
 
 export class InitCommand extends Command {
-  override get needsDocument(): boolean {
-    return false;
-  }
-
   override assertUsage(): void {
     if (this.args.length !== 0 && this.args.length !== 2) {
       throw new CommandError("usage: init [w] [h]");
@@ -23,6 +19,7 @@ export class InitCommand extends Command {
       message: `canvas ${NumberText.format(width)}x${NumberText.format(height)} created`,
       warnings: [],
       effect: "reset",
+      event: "baseline",
     };
   }
 

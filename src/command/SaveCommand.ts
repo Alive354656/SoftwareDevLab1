@@ -30,6 +30,7 @@ export class SaveCommand extends Command {
       message: `saved to ${input} (${document.elementCount()} elements)`,
       warnings: [],
       effect: "lock",
+      event: "baseline",
     };
   }
 }

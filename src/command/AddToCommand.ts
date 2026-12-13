@@ -40,14 +40,15 @@ export class AddToCommand extends Command {
     if (parent === null) {
       throw new Error("shape is not in the document");
     }
-    const before = document.captureStructure();
     const forward = `${shape.label()} added to ${container.label()}`;
     const backward = `${shape.label()} moved back to ${parent.ownerLabel()}`;
-    document.detach(shape);
-    document.insert(container, shape, container.childCount());
+    const { before, after } = document.editStructure(() => {
+      document.detach(shape);
+      document.insert(container, shape, container.childCount());
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
+    this.after = after;
     this.forward = forward;
     this.backward = backward;
     this.executed = true;

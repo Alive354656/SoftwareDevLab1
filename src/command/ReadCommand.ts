@@ -5,10 +5,6 @@ import { CommandError } from "./CommandError";
 import type { EditorContext } from "./EditorContext";
 
 export class ReadCommand extends Command {
-  override get needsDocument(): boolean {
-    return false;
-  }
-
   override assertUsage(): void {
     if (this.args.length !== 1) {
       throw new CommandError("usage: read <file.svg>");
@@ -23,12 +19,13 @@ export class ReadCommand extends Command {
     } catch {
       throw new CommandError(`cannot read file: ${input}`);
     }
-    const loaded = new SvgReader().read(xml);
+    const loaded = new SvgReader(ctx.shapes).read(xml);
     ctx.replaceDocument(loaded.document, input);
     return {
       message: `read ${input} (${loaded.document.elementCount()} elements)`,
       warnings: loaded.warnings,
       effect: "reset",
+      event: "baseline",
     };
   }
 }

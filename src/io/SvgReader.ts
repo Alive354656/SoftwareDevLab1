@@ -1,7 +1,7 @@
 import { DOMParser, type Document as XmlDocument, type Element as XmlElement, type Node as XmlNode } from "@xmldom/xmldom";
 import { Document } from "../model/Document";
 import { ElementData, type AttributeData } from "../model/ElementData";
-import { Group } from "../model/Group";
+import { ContainerShape } from "../model/ContainerShape";
 import { ModelError } from "../model/ModelError";
 import { NumberText } from "../model/NumberText";
 import { ShapeFactory } from "../model/ShapeFactory";
@@ -35,7 +35,7 @@ export class SvgReader {
 
   private static readonly rootNames: ReadonlySet<string> = new Set(["width", "height", "viewBox"]);
 
-  private readonly factory = new ShapeFactory();
+  constructor(private readonly factory: ShapeFactory) {}
 
   read(xml: string): SvgReadResult {
     const data = this.elementData(this.parse(xml));
@@ -159,12 +159,10 @@ export class SvgReader {
 
   private loadShape(
     document: Document,
-    parent: Document | Group,
+    parent: Document | ContainerShape,
     element: ElementData,
     warnings: string[],
   ): void {
-    const consumed = this.factory.consumedAttributes(element.tag);
-    const normalized = this.normalize(element, consumed);
     const rawId = element.attribute("id");
     let id: string;
     let assigned = false;
@@ -174,12 +172,12 @@ export class SvgReader {
     } else {
       id = rawId;
     }
-    const created = this.factory.createFromElement(normalized, id);
+    const created = this.factory.createFromElement(element, id, this.normalize.bind(this));
     if (assigned) {
       warnings.push(`warning: assigned id ${id} to unnamed <${element.tag}>`);
     }
-    this.warnUnused(element, consumed, created.shape.label(), true, warnings);
-    const index = parent instanceof Group ? parent.childCount() : document.rootCount();
+    this.warnUnused(element, created.consumed, created.shape.label(), true, warnings);
+    const index = parent instanceof ContainerShape ? parent.childCount() : document.rootCount();
     document.insert(parent, created.shape, index);
     const container = created.shape.asContainer();
     if (container === null) {
@@ -188,6 +186,7 @@ export class SvgReader {
     for (const child of element.children) {
       this.loadShape(document, container, child, warnings);
     }
+    this.factory.validateChildren(container);
   }
 
   // px 留在读取器里去掉，模型只看到纯数字。不认识的属性不进这里。

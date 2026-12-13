@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { EditorSession } from "../src/app/EditorSession";
+import type { EditorSession } from "../src/app/EditorSession";
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
 import { Command, type CommandResult } from "../src/command/Command";
 import { CommandError } from "../src/command/CommandError";
 import { CommandHistory } from "../src/command/CommandHistory";
@@ -33,7 +34,7 @@ const FLOW_MOVED = `svg (800x600)
     └── line#arrow1             (280,130) -> (520,130) stroke=black`;
 
 function session(): EditorSession {
-  return new EditorSession();
+  return createDefaultRuntime().createSession();
 }
 
 function run(editor: EditorSession, line: string): string[] {
