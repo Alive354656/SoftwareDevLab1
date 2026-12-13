@@ -24,13 +24,16 @@ export class BackCommand extends Command {
       return { message: this.forward, warnings: [], effect: "record" };
     }
     const shape = document.require(this.args[0] ?? "");
-    const before = document.captureStructure();
-    document.moveWithinParent(shape, 0);
+    const forward = `${shape.label()} sent to back`;
+    const backward = `${shape.label()} z-order restored`;
+    const { before, after } = document.editStructure(() => {
+      document.moveWithinParent(shape, 0);
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
-    this.forward = `${shape.label()} sent to back`;
-    this.backward = `${shape.label()} z-order restored`;
+    this.after = after;
+    this.forward = forward;
+    this.backward = backward;
     this.executed = true;
     return { message: this.forward, warnings: [], effect: "record" };
   }

@@ -1,5 +1,5 @@
 import { Document, type StructureSnapshot } from "../model/Document";
-import { Group } from "../model/Group";
+import { ContainerShape } from "../model/ContainerShape";
 import { Command, type CommandResult } from "./Command";
 import { CommandError } from "./CommandError";
 import { requireDocument, type EditorContext } from "./EditorContext";
@@ -29,8 +29,11 @@ export class UngroupCommand extends Command {
     if (group === null) {
       throw new CommandError(`not a container: ${id}`);
     }
+    if (!group.canUngroup) {
+      throw new CommandError(`cannot ungroup composite shape: ${id}`);
+    }
     const parent = group.parent;
-    if (!(parent instanceof Group)) {
+    if (!(parent instanceof ContainerShape)) {
       if (parent === document) {
         throw new CommandError(`cannot ungroup top-level container: ${id}`);
       }
@@ -38,20 +41,23 @@ export class UngroupCommand extends Command {
     }
     const index = document.indexInParent(group);
     const children = group.copyChildren();
-    const before = document.captureStructure();
-    // 孩子不是组的兄弟，先摘掉他们不会改组的下标。再按原顺序填回这个下标。
-    for (const child of children) {
-      document.detach(child);
-    }
-    document.detach(group);
-    for (const [offset, child] of children.entries()) {
-      document.insert(parent, child, index + offset);
-    }
+    const forward = `${group.label()} ungrouped`;
+    const backward = `${group.label()} restored`;
+    const { before, after } = document.editStructure(() => {
+      // 孩子不是组的兄弟，先摘掉他们不会改组的下标。再按原顺序填回这个下标。
+      for (const child of children) {
+        document.detach(child);
+      }
+      document.detach(group);
+      for (const [offset, child] of children.entries()) {
+        document.insert(parent, child, index + offset);
+      }
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
-    this.forward = `${group.label()} ungrouped`;
-    this.backward = `${group.label()} restored`;
+    this.after = after;
+    this.forward = forward;
+    this.backward = backward;
     this.executed = true;
     return { message: this.forward, warnings: [], effect: "record" };
   }

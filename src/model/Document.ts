@@ -1,13 +1,13 @@
-import { Group } from "./Group";
+import { ContainerShape } from "./ContainerShape";
 import { ModelError } from "./ModelError";
 import { NumberText } from "./NumberText";
 import { Shape } from "./Shape";
 import { TreeNode } from "./TreeNode";
-import { TreeText } from "./TreeText";
+import { TreeText, type RowSuffix } from "./TreeText";
 
 export interface StructureSnapshot {
   readonly roots: readonly Shape[];
-  readonly groups: ReadonlyMap<Group, readonly Shape[]>;
+  readonly groups: ReadonlyMap<ContainerShape, readonly Shape[]>;
 }
 
 export class Document {
@@ -32,6 +32,10 @@ export class Document {
     return "svg";
   }
 
+  forEachRoot(visit: (root: Shape) => void): void {
+    this.roots.forEach(visit);
+  }
+
   rootCount(): number {
     return this.roots.length;
   }
@@ -44,7 +48,7 @@ export class Document {
     this.heightValue = height;
   }
 
-  insert(parent: Document | Group, shape: Shape, index: number): void {
+  insert(parent: Document | ContainerShape, shape: Shape, index: number): void {
     if (shape.parent !== null) {
       throw new Error("shape already has a parent");
     }
@@ -55,7 +59,27 @@ export class Document {
     this.reindex();
   }
 
+  /** 多步结构编辑共用一次前快照，成功后该快照继续用于 undo。 */
+  editStructure(change: () => void): { before: StructureSnapshot; after: StructureSnapshot } {
+    const before = this.captureStructure();
+    try {
+      change();
+      return { before, after: this.captureStructure() };
+    } catch (error) {
+      this.restoreStructure(before);
+      if (error instanceof ModelError) throw error;
+      throw new ModelError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  assertCanDetach(shape: Shape): void {
+    if (shape.parent instanceof ContainerShape) {
+      shape.parent.assertCanDetach(shape);
+    }
+  }
+
   detach(shape: Shape): void {
+    this.assertCanDetach(shape);
     const parent = shape.parent;
     if (parent === null) {
       throw new Error("shape is not in the document");
@@ -71,7 +95,7 @@ export class Document {
     if (parent === null || !this.contains(shape)) {
       throw new Error("shape is not in the document");
     }
-    const count = parent instanceof Group ? parent.childCount() : this.roots.length;
+    const count = parent instanceof ContainerShape ? parent.childCount() : this.roots.length;
     if (index < 0 || index >= count) {
       throw new Error("index out of range");
     }
@@ -136,11 +160,11 @@ export class Document {
   }
 
   captureStructure(): StructureSnapshot {
-    const groups: Group[] = [];
+    const groups: ContainerShape[] = [];
     for (const root of this.roots) {
       root.collectGroups(groups);
     }
-    const groupChildren = new Map<Group, readonly Shape[]>();
+    const groupChildren = new Map<ContainerShape, readonly Shape[]>();
     for (const group of groups) {
       groupChildren.set(group, group.copyChildren());
     }
@@ -148,7 +172,7 @@ export class Document {
   }
 
   restoreStructure(snapshot: StructureSnapshot): void {
-    const previousGroups: Group[] = [];
+    const previousGroups: ContainerShape[] = [];
     for (const root of this.roots) {
       root.collectGroups(previousGroups);
     }
@@ -205,13 +229,13 @@ export class Document {
     return shape;
   }
 
-  renderTree(id?: string): string {
+  renderTree(id?: string, suffix?: RowSuffix): string {
     if (id === undefined) {
       const label = `svg (${NumberText.format(this.widthValue)}x${NumberText.format(this.heightValue)})`;
       const children = this.roots.map(shape => shape.toTreeNode());
-      return TreeText.render(new TreeNode(label, "", children));
+      return TreeText.render(new TreeNode(label, "", children), suffix);
     }
-    return TreeText.render(this.require(id).toTreeNode());
+    return TreeText.render(this.require(id).toTreeNode(), suffix);
   }
 
   renderShow(id: string): string {
@@ -229,7 +253,7 @@ export class Document {
 
   private siblings(shape: Shape): readonly Shape[] {
     const parent = shape.parent;
-    if (parent instanceof Group) {
+    if (parent instanceof ContainerShape) {
       return parent.copyChildren();
     }
     if (parent === this) {
@@ -238,10 +262,10 @@ export class Document {
     throw new Error("shape is not in the document");
   }
 
-  private assertNoCycle(parent: Document | Group, shape: Shape): void {
-    const seen = new Set<Group>();
-    let cursor: Document | Group | null = parent;
-    while (cursor instanceof Group) {
+  private assertNoCycle(parent: Document | ContainerShape, shape: Shape): void {
+    const seen = new Set<ContainerShape>();
+    let cursor: Document | ContainerShape | null = parent;
+    while (cursor instanceof ContainerShape) {
       if (cursor === shape) {
         throw new ModelError(`cannot add a container into its own descendant: ${shape.id}`);
       }
@@ -253,11 +277,11 @@ export class Document {
     }
   }
 
-  private assertIdsAvailable(parent: Document | Group, shape: Shape): void {
+  private assertIdsAvailable(parent: Document | ContainerShape, shape: Shape): void {
     const taken = new Set<string>(this.index.keys());
-    if (parent instanceof Group) {
-      let top: Group = parent;
-      while (top.parent instanceof Group) {
+    if (parent instanceof ContainerShape) {
+      let top: ContainerShape = parent;
+      while (top.parent instanceof ContainerShape) {
         top = top.parent;
       }
       const visitOwner = (node: Shape): void => {
@@ -278,8 +302,8 @@ export class Document {
   }
 
   private contains(shape: Shape): boolean {
-    let owner: Document | Group | null = shape.parent;
-    while (owner instanceof Group) {
+    let owner: Document | ContainerShape | null = shape.parent;
+    while (owner instanceof ContainerShape) {
       owner = owner.parent;
     }
     return owner === this;

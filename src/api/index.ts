@@ -1,0 +1,14 @@
+export type * from "./AttributeHandler";
+export type * from "./Command";
+export type * from "./DocumentView";
+export { DuplicateRegistrationError } from "./DuplicateRegistrationError";
+export type * from "./PluginContext";
+export type * from "./ShapeProvider";
+export type * from "./TreeDecorator";
+export { CommandError } from "../command/CommandError";
+export { ElementData } from "../model/ElementData";
+export { ModelError } from "../model/ModelError";
+export { ContainerShape } from "../model/ContainerShape";
+export { Shape, type FieldSnapshot } from "../model/Shape";
+export { NumberText } from "../model/NumberText";
+export { XmlText } from "../model/XmlText";

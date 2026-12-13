@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { EditorSession } from "../src/app/EditorSession";
+import type { EditorSession } from "../src/app/EditorSession";
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
 
 const fixtures = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "fixtures");
 
@@ -72,7 +73,7 @@ describe("spec sessions", () => {
   it("replays section 6 through both trees and the group error", () => {
     withDirectory(dir => {
       copyFileSync(path.join(fixtures, "other.svg"), path.join(dir, "other.svg"));
-      const editor = new EditorSession();
+      const editor = createDefaultRuntime().createSession();
       replay(editor, [
         ["init 800 600", "canvas 800x600 created"],
         ["create rect bg 0 0 800 600 #ffffff", "rect#bg created"],
@@ -109,7 +110,7 @@ describe("spec sessions", () => {
 
   it("replays section 6.1 version A and saves eight elements", () => {
     withDirectory(dir => {
-      const editor = new EditorSession();
+      const editor = createDefaultRuntime().createSession();
       replay(editor, [
         ["init 800 600", "canvas 800x600 created"],
         ["create g flowchart", "g#flowchart created"],

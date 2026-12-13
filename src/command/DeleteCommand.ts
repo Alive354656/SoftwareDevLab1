@@ -28,13 +28,14 @@ export class DeleteCommand extends Command {
     if (parent === null) {
       throw new Error("shape is not in the document");
     }
-    const before = document.captureStructure();
     const forward = `${shape.label()} deleted`;
     const backward = `${shape.label()} restored into ${parent.ownerLabel()}`;
-    document.detach(shape);
+    const { before, after } = document.editStructure(() => {
+      document.detach(shape);
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
+    this.after = after;
     this.forward = forward;
     this.backward = backward;
     this.executed = true;

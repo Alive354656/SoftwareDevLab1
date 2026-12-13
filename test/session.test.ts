@@ -1,31 +1,18 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { EditorSession } from "../src/app/EditorSession";
-import { HelpText } from "../src/command/HelpText";
-
-const root = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
-
-function helpFromPlan(): string {
-  const text = readFileSync(path.join(root, "doc/实现计划.md"), "utf8");
-  const slice = text.slice(text.indexOf("### 9.3 help"));
-  const fence = "```text\n";
-  const start = slice.indexOf(fence) + fence.length;
-  const end = slice.indexOf("```", start);
-  const block = slice.slice(start, end);
-  return block.endsWith("\n") ? block.slice(0, -1) : block;
-}
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
+import { helpFromPlan } from "./helpFromPlan";
 
 describe("EditorSession", () => {
-  const session = new EditorSession();
+  const session = createDefaultRuntime().createSession();
   const noDocument = "error: no document. use 'init' or 'read' first";
 
   it("prints help without a document, matching section 9.3", () => {
-    assert.equal(HelpText.body, helpFromPlan());
-    assert.deepEqual(session.executeLine("help"), [HelpText.body]);
-    assert.deepEqual(session.executeLine("  help\t"), [HelpText.body]);
+    const expected = helpFromPlan();
+    assert.equal(expected.split("\n").length, 19);
+    assert.deepEqual(session.executeLine("help"), [expected]);
+    assert.deepEqual(session.executeLine("  help\t"), [expected]);
   });
 
   it("rejects extra help arguments after the command is recognized", () => {

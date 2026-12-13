@@ -10,7 +10,8 @@ import { ModelError } from "../src/model/ModelError";
 import { NumberText } from "../src/model/NumberText";
 import { Rect } from "../src/model/Rect";
 import { Shape } from "../src/model/Shape";
-import { ShapeFactory } from "../src/model/ShapeFactory";
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
+import type { ShapeFactory } from "../src/model/ShapeFactory";
 import { Text } from "../src/model/Text";
 import { TreeNode } from "../src/model/TreeNode";
 import { TreeText } from "../src/model/TreeText";
@@ -81,7 +82,7 @@ function builder(width: number, height: number): {
   };
 } {
   const doc = new Document(width, height);
-  const factory = new ShapeFactory();
+  const factory = createDefaultRuntime().createSession().shapes;
   function append(parent: Document | Group, type: "g", id: string, params: readonly string[]): Group;
   function append(parent: Document | Group, type: string, id: string, params: readonly string[]): Shape;
   function append(parent: Document | Group, type: string, id: string, params: readonly string[]): Shape {
@@ -408,7 +409,7 @@ describe("svg", () => {
     assert.equal(edge.fill, undefined);
 
     const plain = new Document(800, 600);
-    const factory = new ShapeFactory();
+    const factory = createDefaultRuntime().createSession().shapes;
     const rect = factory.create("rect", "r", ["10.0", "0", "1", "1"]);
     plain.insert(plain, rect, 0);
     assert.match(plain.toSvg(), /x="10"/);
@@ -449,7 +450,7 @@ describe("svg", () => {
 });
 
 describe("factory and attributes", () => {
-  const factory = new ShapeFactory();
+  const factory = createDefaultRuntime().createSession().shapes;
 
   it("creates the six kinds and reports usage before parsing numbers", () => {
     assertModelError(
