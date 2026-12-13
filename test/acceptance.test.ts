@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -50,6 +50,12 @@ function replay(editor: EditorSession, pairs: readonly (readonly [string, string
   }
 }
 
+// 期望文件来自 final 的实际 CLI 输出，保留属性顺序、缩进与末尾换行。
+function assertSavedSvg(dir: string, name: string): void {
+  const expected = readFileSync(path.join(fixtures, "phase1", name));
+  assert.deepEqual(readFileSync(path.join(dir, name)), expected, name);
+}
+
 function withDirectory(body: (dir: string) => void): void {
   const dir = mkdtempSync(path.join(tmpdir(), "svg-editor-"));
   const previous = process.cwd();
@@ -91,6 +97,7 @@ describe("spec sessions", () => {
         ["undo", "rect#box restored into g#markers"],
         ["save demo.svg", "saved to demo.svg (5 elements)"],
       ]);
+      assertSavedSvg(dir, "demo.svg");
       assert.deepEqual(editor.executeLine("undo"), ["error: undo not allowed after io command"]);
       assert.deepEqual(editor.executeLine("read other.svg"), [
         "warning: assigned id rect1 to unnamed <rect>",
@@ -101,7 +108,7 @@ describe("spec sessions", () => {
   });
 
   it("replays section 6.1 version A and saves eight elements", () => {
-    withDirectory(() => {
+    withDirectory(dir => {
       const editor = new EditorSession();
       replay(editor, [
         ["init 800 600", "canvas 800x600 created"],
@@ -128,6 +135,7 @@ describe("spec sessions", () => {
       assert.deepEqual(editor.executeLine("save flowchart.svg"), [
         "saved to flowchart.svg (8 elements)",
       ]);
+      assertSavedSvg(dir, "flowchart.svg");
       assert.equal(editor.document?.elementCount(), 8);
     });
   });
