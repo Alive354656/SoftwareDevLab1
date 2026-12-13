@@ -1,140 +1,151 @@
-# SVG 编辑器（CLI）
+# Lab1 · 从 SVG 命令行编辑器到插件框架
 
-本文按落地后的源码修订。命令级语义、文案和测试夹具以 `doc/实现计划.md` 为准，这里不重复规格书。
+**Phase 2 设计初稿 · 2026-12-13**　[项目仓库](https://github.com/Alive354656/SoftwareDevLab1) · [Phase 1 原报告](phase1/README.md) · [Phase 1 实现计划](实现计划.md)
 
-## 架构方案
+本报告关注一个可验证的问题。给编辑器增加一类带标题的图形后，为什么创建、读回、属性修改、撤销和树形显示可以各自扩展？我们将用实际调用关系、接入提交差异和同一组会话的输出检验设计。当前可核实的是 Phase 1，以下 Phase 2 架构、模式选择和测试预期仍待实现验证。
 
-Phase 1 是一个 TypeScript 面向对象的命令行编辑器：`npm run cli` 进入 `svg>`，完成规格书中的编辑会话，并把文档存成可在浏览器打开的 SVG。图形限于 rect、circle、ellipse、line、text、g。`box` 与 `ShapeProvider` 留到下一阶段，本阶段 `create box` 报未知类型。
+| 阅读入口 | 内容 |
+|---|---|
+| [组员 2 工作清单](phase2/组员2任务清单.md) | 基线、内核重构顺序、分工和 PR 交接条件 |
+| [架构决策记录](phase2/设计决策.md) | 属性事务、读回、修改标记、注册校验的方案与代价 |
+| [验收计划](phase2/验收计划.md) | 测试边界、装配对比、差异审查、指标和过程提交 |
+| [智能体协作报告](phase2/智能体协作.md) | 六位成员的模块分析、核查记录和共同经验 |
 
-### 模块划分
+## 1. VS Code 怎样扩展同一个 SVG 文件的两种视图
 
-```text
-src/
-  model/     文档、图形、几何、树和 show 的文本、SVG 字符串
-  io/        文件字节与 XML DOM。读入转换成 ElementData，写出调用 Document.toSvg()
-  command/   命令、历史栈、注册表、编辑上下文接口
-  cli/       拆行、引号、注释、REPL。LineSource 只声明 executeLine
-  app/       组合根。EditorSession 实现编辑上下文和 LineSource，Program 启动 REPL
-test/        测试代码，不参与下面的依赖规则
-```
+Explorer 的标记关联文件，大纲关联正在编辑的文档。前者只为 SVG 文件附加 `[]`，后者要保留元素层级和源代码位置。两者都需要说明插件何时注册能力，宿主在何种变化后调用提供者，以及无效输入时界面如何恢复。
 
-不建 `index.ts` 桶文件，依赖方向从 import 路径直接可见。一类一文件，文件名等于类名。
+文件装饰在显示上有叠加效果。判断它与经典 Decorator 的关系，还要检查插件是否与被装饰对象实现同一接口，是否持有并转发原对象的请求。大纲则可以从 Adapter 的角度追踪 XML 节点如何转换为宿主接受的符号和位置。两处判断均待实际实现验证。
+
+**复用的限制。** Phase 1 的读取器会为缺失 id 的图形分配名字，编辑器内部树也没有记录元素对应的源码范围。直接把它用作大纲数据源，可能显示文件中不存在的名字，点击定位也缺少依据。可优先评估复用树遍历方式。安装、样例、两项截图与异常输入结果由 [组员 1](phase2/成员/组员1.md) 补充。
+
+## 2. SVG 编辑器的模块与依赖
+
+### 2.1 Phase 1 的实际结构
+
+Phase 1 将 19 条命令的执行、六种图形的操作、文件读写和终端输入分开。图中箭头表示源码依赖，省略模块内部调用。基线为 `final`（`46fe81a`）。
 
 ```plantuml
 @startuml
+left to right direction
 skinparam componentStyle rectangle
-package "cli" {
-  [CommandLineParser]
-  [Repl]
-  [LineSource]
-}
-package "app" {
-  [EditorSession]
-  [Program]
-}
-package "command" {
-  [CommandRegistry]
-  [CommandHistory]
-  [Commands]
-}
-package "model" {
-  [Document]
-  [Shape]
-  [ShapeFactory]
-}
-package "io" {
-  [SvgReader]
-  [SvgWriter]
-}
-[Program] --> [Repl]
-[Program] --> [EditorSession]
-[Repl] --> [LineSource] : executeLine
-[EditorSession] ..|> [LineSource]
-[EditorSession] --> [CommandRegistry]
-[EditorSession] --> [CommandHistory]
-[EditorSession] --> [CommandLineParser]
-[EditorSession] --> [Document]
-[Commands] --> [Document]
-[Commands] --> [SvgReader]
-[Commands] --> [SvgWriter]
-[SvgReader] --> [ShapeFactory]
-[SvgWriter] --> [Document]
+[app] as App
+[cli] as CLI
+[command] as Cmd
+[io] as IO
+[model] as Model
+App --> CLI
+App --> Cmd
+App --> Model
+Cmd --> IO
+Cmd --> Model
+IO --> Model
 @enduml
 ```
 
-| 模块 | 职责 |
-|---|---|
-| model | 画布与图形树、按 id 索引、移动缩放与属性、树形文本、SVG 字符串 |
-| io | 把 XML 文件读成 `ElementData`，并把 `Document.toSvg()` 原子写入磁盘 |
-| command | 一条命令一个类；历史栈只保存命令对象 |
-| cli | 提示符、注释、引号。产出命令名和参数，不执行 |
-| app | 组装上述对象，是唯一的组合根 |
+`Program.main` 将 `EditorSession` 传给 `Repl`。运行时 REPL 会调用会话，但它依赖的是 CLI 自己声明的 `LineSource`。因此图中没有 `cli → app`。这一区别也适用于插件，内核可以调用插件对象，同时只在源码中依赖自己定义的接口。
 
-### 设计模式的选择
-
-规格书要求使用命令模式，组合结构用来统一容器和叶子。类型与命令的名字映射集中在两处工厂式注册表，并标为待重构。
-
-**命令。** 每次成功的编辑是一个命令对象。第一次 `execute` 完成校验、记下前后快照并修改文档；`undo` 恢复之前的快照；重做时再次 `execute`，恢复之后的快照，而不是把位移或缩放再做一遍。`EditorSession` 是调用者，负责入栈、出栈，以及文档命令之后锁住撤销。
-
-一条编辑命令是一个撤销单元。`group` 一次收编多个图形，撤销一次全部还原。`init` 和 `read` 会换掉整份文档，因此清空撤销栈再上锁。`save` 和修改尺寸的 `canvas` 只上锁，保留已有的 undo 栈，下一条成功的编辑重新开锁。查询命令不进栈。
-
-**组合。** `Shape` 是抽象类，`Group` 与 rect、circle、ellipse、line、text 都是 `Shape`。`move`、`scale`、`delete`、`set` 不在命令里区分容器和叶子。组没有自己的坐标，移动和缩放递归到每个子孙，直接改几何数值。这样 `tree` 看到的是绝对坐标，存盘文件也不依赖 `transform`。
-
-**工厂。** `ShapeFactory` 把类型名和 SVG 标签映射到类，`CommandRegistry` 把命令名映射到类。这两处是允许的按名字分发，源码注释和本文都标为待重构：新图形、新命令应改为登记，而不是在 `CreateCommand` 或各个编辑命令里增加类型分支。写出 SVG 时每个图形类实现自己的 `appendSvg`。读入时 `SvgReader` 只问工厂要标签对应的类。
-
-### 依赖方向规则
-
-| 模块 | 可以依赖 | 不可以依赖 |
+| 变化场景 | Phase 1 的实际调用位置 | 扩展时遇到的限制 |
 |---|---|---|
-| model | 只依赖自己 | io、command、cli、app |
-| io | model | command、cli、app |
-| command | model、io | cli、app |
-| cli | 无 | model、io、command、app |
-| app | model、io、command、cli | — |
+| 新命令 | `CommandRegistry.create` 查静态表，`HelpCommand.execute` 读取 `HelpText.body` | 注册与帮助各维护一份信息，可能遗漏其中一处 |
+| 新图形 | `CreateCommand.execute` 和 `SvgReader.loadShape` 各自使用 `ShapeFactory` | 只改创建路径会导致保存后读不回同一类型 |
+| 新属性语义 | `SetCommand.execute` 调用 `Shape.setAttribute`，随后查询目标自身的 `assignmentText` | 修改子文本时，容器自身可能没有可回显的字段 |
+| 新树标签 | `Document.renderTree` 经 `TreeNode` 交给 `TreeText.align` | 当前行只有标签、详情和子节点，靠解析显示字符串来识别逻辑类型很脆弱 |
 
-模型是核心，不知道文件和提示符。io 把 XML 挡在外面，更换解析方式时不改图形类。命令修改模型并调用读写。cli 只产出「命令名 + 参数」或语法错误，更换命令实现时解析器不动。app 负责把它们装到一起。
+### 2.2 Phase 2 的目标结构
 
-两处依赖倒置保住这张表：`EditorContext` 定义在 command，由 `EditorSession` 实现，command 不 import app；`LineSource` 定义在 cli，`Repl` 只调用 `executeLine`，由 `Program` 把会话装进去，cli 不 import app。
+拟将“选择实现”集中在宿主，将“如何使用能力”留在内核。图中是拟定职责，落地后按实际目录和 import 复核。虚线所示的接口实现关系在此合并为对公开 API 的依赖。
 
-违反上表的 import 视为架构债，在引入时改掉。
+```plantuml
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+package "宿主" {
+  [启动与代码装配] as Boot
+  [配置解析与模块加载] as Loader
+  [统一激活与清单校验] as Activate
+}
+package "内核" {
+  [会话、注册表与历史] as Kernel
+  [公开领域抽象与四个扩展点] as API
+}
+[内置命令与六类图形] as Builtin
+[可选插件] as Plugins
+Boot --> Kernel
+Boot --> Builtin
+Boot --> Plugins : 方式 A
+Boot --> Loader : 方式 B
+Boot --> Activate
+Loader --> Activate
+Activate --> API
+Kernel --> API
+Builtin ..> API
+Plugins ..> API
+@enduml
+```
 
-### 变化点假设
+| 模块 | 拟承担的职责 | 依赖边界 |
+|---|---|---|
+| 内核公开接口 | 图形与文档视图、受控编辑、四个扩展点、注册上下文 | 不导入宿主和具体实现 |
+| 内核运行逻辑 | 会话、分发、注册状态、文档一致性、事务、历史与树渲染 | 通过接口调用已登记对象，不枚举插件名 |
+| 内置实现 | 提供原有命令和图形的默认装配能力 | 通过公开接口接入，保留原命令文案与行为 |
+| 可选插件 | 统计、目录查询、复合图形、属性语义、行尾标签 | 只使用公开领域抽象和扩展点，独立测试 |
+| 宿主 | 选择入口、解析配置、创建实例、校验清单、提交或放弃注册 | 代码装配可直接引用实现，通用加载器不硬编码插件 |
 
-1. **新的图形类型（下一阶段的 box）。** 留了 `ShapeFactory` 这一张表，注释标为待重构。本阶段不留 `ShapeProvider`，也不写 `data-kind`：插件阶段要求内核新增代码为 0，那是下一次的重构；这次先把类型分发收拢到一个类。`ungroup` 对复合图形的拒绝也留到那时，本阶段所有 `g` 都是普通组。
-2. **新命令。** 留了 `CommandRegistry` 的手工登记表，同样标为待重构。本阶段不做成运行时插件。
-3. **外部文件里的 transform、style 和新属性。** 挡在读入路径：不认识的属性警告后丢弃，模型只保存几何和 fill、stroke、stroke-width。长度上的 `px` 在交给模型之前去掉，模型只解析纯数字。每个图形类只写出自己认识的字段。
-4. **撤销要记录的数据。** 历史栈只保存命令对象，不访问图形的私有字段。几何命令自己记受影响子树的字段快照，结构命令自己记父子序列。组没有坐标，所以移动一组时快照必须盖住子孙，不能只盖住组节点。
-5. **第二个前端。** 留了 `EditorSession.executeLine`。REPL 只通过 `LineSource` 调用它。不为尚未出现的图形界面提前做事件总线。
-6. **组的变换写成 SVG transform，还是烘焙进子节点坐标。** 选择烘焙，不为 transform 留模型字段。`scale` 的定义是去乘几何属性，`tree` 打印绝对坐标。已知代价：外部 SVG 上的 `transform` 不参与坐标计算，读入时忽略并警告。
+### 2.3 扩展点清单
 
-## 过程记录
+表中位置均为 **Phase 1 的改造入口**，供评审时定位。Phase 2 完成后需替换为真实调用文件与函数、实现类、准确报错和对应测试。下列错误策略是提案，课程指定的原文优先。
 
-- **文档先于源码。** 用户要求先提交实现计划，再分步写代码。架构说明的初版因此按计划写成，当时还没有 import 可查。第 7 步对照落地目录重写了本文，并删去单独的过程记录文件，条目收在这一节。
-- **组件图和依赖表打架。** 计划里的组件图画了 `Repl → EditorSession`，依赖表又禁止 cli 引用 app。若按图做成 import，cli 就会认识会话。改成 cli 自己声明 `LineSource`，`Program` 构造会话后交给 `Repl`。`src/cli` 的 import 只有 `node:readline` 和本目录文件。`test/cli.test.ts` 用管道喂命令，横幅与 `help` 跟规格一致。
-- **管道里没有终端回车。** 非交互时，读到一行之后若不补换行，命令输出会粘在提示符那一行。`Repl` 只在非 TTY 上补这个换行，交互终端仍用回车。同一条管道测试确认输出另起一行。
-- **撤销一组移动不能只快照组。** 组的字段快照只有外观，坐标在子孙上。几何命令因此记下整棵受影响子树；`undo` 恢复之前的快照，重做恢复之后的快照，位移和因子不会再乘一次。`test/model.test.ts` 确认移动组会改子孙、不改兄弟；`test/edit.test.ts` 确认重做 `move` / `scale` 不会把变化做第二遍，规格会话里的 `move c1`、`undo`、`redo` 文案逐字一致。
-- **流程图期望树漏了描边。** `create line ... black` 会写入 stroke，detail 又要求已设置的外观出现，计划原稿里 `line#arrow1` 却没有 `stroke=black`。期望树补上这一段，列号仍是 32，并记入实现计划第 15 节。`test/acceptance.test.ts` 用这份文本回放第 6.1 节版本 A：`move node2 0 100` 之后矩形和文字的 y 各加 100，连线不动，撤销后回到移动前，保存结果是 8 个元素。
-- **保存不能清掉更早的编辑。** `save` 和改尺寸的 `canvas` 只上锁。第 6 节会话在 `save demo.svg` 之后立刻 `undo`，得到 `error: undo not allowed after io command`。锁打开之后，更早的 `create` 仍能撤销：`create`、`save`、`move`、两次 `undo`，图形会消失。`init` 或 `read` 会换文档，这两条才会清空栈；刚 `init` 完就 `undo`，先看到 io 锁，而不是 `nothing to undo`。`test/io.test.ts` 与 `test/edit.test.ts` 锁住这几条。
-- **第 6 步没有再改行为。** 两段规格会话、失败不改状态、字节往返和编组顺序都与计划一致。记入修订记录的规格偏差只有上面的 `stroke=black`。
+| 扩展点与职责 | 当前定位 | 拟接入实现 | 禁用可选实现时 | 契约被违反时 |
+|---|---|---|---|---|
+| `Command` 提供命令、帮助和参数规则 | `src/app/EditorSession.ts` 的 `executeLine`，`src/command/HelpCommand.ts` 的 `execute` | 19 条原有命令、独立的 `stats` 与 `dir` | 保留内置帮助，未注册命令报 `error: unknown command: <name>` | 重名拒绝当前插件，参数错误按命令用法报错 |
+| `ShapeProvider` 创建和读回图形 | `src/command/CreateCommand.ts` 的 `execute`，`src/io/SvgReader.ts` 的 `loadShape` | rect、circle、ellipse、line、text、g 和可选 box | 六类照常工作，未知类型创建报错，未识别的复合分组按 g 读回 | 重复 id 拒绝，已识别但结构损坏的复合图形拟拒绝整次读入 |
+| `AttributeHandler` 定义具体属性的修改 | `src/command/SetCommand.ts` 的 `execute` | box 的 fill、label | 未命中沿用白名单，未知属性报 `error: unknown attribute: <attr>` | 多重命中拟拒绝，执行异常整体恢复并报告错误 |
+| `TreeDecorator` 为树行附加标签 | `src/model/Document.ts` 的 `renderTree`，`src/model/TreeText.ts` 的 `align` | modified-star、(box) | 原树文本逐字节不变 | 重名拒绝，非法返回值拟报出装饰器名并终止本次显示，不改变文档 |
 
-## 一致性自查
+### 2.4 设计模式是否真正解决问题
 
-1. **模块划分。** 实际目录是 `src/model`、`src/io`、`src/command`、`src/cli`、`src/app` 和 `test`。一类一文件，没有 `index.ts`，与方案一致。测试除 app、model 外，也直接引用了 cli 和 command（解析器、`HelpText`、`CommandHistory`）。这不改变五个源码模块的划分，已记入实现计划第 15 节。
-2. **依赖方向。** 对照规则表检查了每个模块的 import，没有违反：
-   - `model` 只引用本目录。
-   - `io` 引用 `model`、`@xmldom/xmldom` 和 Node 的文件接口，不引用 command、cli、app。
-   - `command` 引用 `model` 与 `io`（`ReadCommand`、`SaveCommand`），不引用 cli、app。
-   - `cli` 只引用 `node:readline` 和本目录，不引用 model、io、command、app。
-   - `app` 引用 cli、command、model。它没有直接引用 io；读写由命令完成，仍在「可以依赖 io」的范围内。
+**Command 与快照。** 假设 `set n1 label "开始"` 改变内部文字，紧接着另一个校验失败。仅让命令不入栈，已写入的文字仍可能留在文档里。拟把修改和结果校验包在同一事务中，成功才记一笔历史，失败恢复原值。用带有旧 redo 的反例检验是否真的回滚。快照的代价随涉及的子树增大。
 
-组件图已改成 `LineSource`，与这条规则一致。没有需要另记的违规 import。
+**Composite 与封装。** `box` 既能像普通容器一样移动，又必须保留必要部件。若命令逐个判断类型，新增复合图形就需要重复修改各命令。拟在容器的公开操作中表达结构限制，统一覆盖删除、移出、重新编组和解散。实际效果由 [组员 4](phase2/成员/组员4.md) 的嵌套、错误读入和结构保护用例验证。
 
-## 质量保证手段
+**Adapter 与目录访问。** `dir` 是客户端，目录读取接口是目标接口，Node 文件系统是被适配者，适配器负责转换目录项和失败信息。命令处理排序与输出。通过同一个接口替换为内存数据可测排序和异常，但仍需真实临时目录确认当前路径、隐藏项和符号链接行为。实际类名、策略与结果见 [组员 3](phase2/成员/组员3.md)。
 
-功能完整性用规格会话验收：
+**装饰与开闭原则。** 标签按顺序为已对齐的树行附加信息。若实现为提供标签的对象序列，它与逐层包裹同接口对象的经典 Decorator 有结构差异。评价扩展性要看第二个标签接入时渲染器和既有插件的差异，也要测禁用标签后每个空格是否保留。
 
-- `npm test` 回放规格书第 6 节和第 6.1 节版本 A（`test/acceptance.test.ts`），逐字核对成功文案、错误文案和树形输出
-- 失败命令比较执行前后的树、画布尺寸、路径、undo/redo 深度和 locked（`test/edit.test.ts`、`test/hierarchy.test.ts`、`test/io.test.ts`）
-- 规格书 0.1 的 SVG 做字节级比较，并做 save → read → save 的往返
-- `npm run typecheck` 在严格模式下通过，源码不使用 `any`
-- 手动执行 `npm run cli`，把保存出的 `.svg` 用浏览器打开
+### 2.5 两种装配与注册失败
+
+方式 A 由顶层装配代码显式选择插件实例。方式 B 由 `--config plugins.config.json` 指定配置文件。示意配置中的路径仅用于说明格式，尚无可运行插件。
+
+```json
+{
+  "plugins": [
+    { "module": "./plugins/tree-star" },
+    { "module": "@svgframe/plugin-shape-box", "enabled": false }
+  ]
+}
+```
+
+`plugins` 按数组顺序处理。相对路径以配置文件目录为准，包名交给运行环境解析。`enabled: false` 完全跳过，`options` 拟作为激活参数传递。插件包通过 `package.json` 的 `contributes` 声明 `shapes`、`commands`、`decorators`、`attributes` 四类名称列表，缺省为空。
+
+两种方式共用暂存、清单对比和提交逻辑，失败只撤销当前插件的注册。与编辑失败恢复文档的事务分开。加载器错误处理和两种方式的一致性由 [组员 5](phase2/成员/组员5.md) 验证。
+
+### 2.6 决策与效果的核验
+
+[四项 ADR 提案](phase2/设计决策.md) 分别讨论属性事务、复合图形降级、修改标记与祖先传播、注册校验时机。最终评价将结合三个互补证据。
+
+1. 原会话对照 `final`，排除重构改变外部行为。
+2. 用插件接入提交相对其父提交的差异检查修改范围，并复核依赖方向。
+3. 从 Git 历史生成 `docs/metrics/`，比较内核、装配处、插件的代码规模与圈复杂度，说明复杂度实际由谁承担。当前尚无 Phase 2 测量结果。
+
+## 3. dsh 插件的需求与演示
+
+选题尚未确定。[组员 6 的报告](phase2/成员/组员6.md) 将记录目标用户、当前操作的困难、可观察的成功条件、调研取舍和扩展方式。演示在相同输入下对照启用前后的操作与结果，并保留一次异常恢复的证据。此部分独立于 SVG 编辑器的指标。
+
+## 4. 与智能体协作的经验
+
+整理资料时，智能体检查了源码对文档的引用，确认 `test/session.test.ts` 会直接读取 `doc/实现计划.md` 第 9.3 节。因而保留原文件，单独归档旧报告。这个检查也影响回归设计。若帮助文本和期望输出都从同一个新注册表生成，漏注册命令可能同时从两边消失。
+
+搭建 CI 时，组员 2 的智能体在临时副本新增一个子目录测试，原命令成功退出却漏掉了全部 64 项旧测试。修正路径模式后，新旧用例共 65 项一起通过。实际提交未包含临时测试，[远端检查](https://github.com/Alive354656/SoftwareDevLab1/actions/runs/49061009287) 通过了原有 64 项。插件测试分目录后，评审要核查实际执行的用例。
+
+[共享协作报告](phase2/智能体协作.md) 汇集六名成员的案例。后续按建议依据、核查方式、取舍和实际影响提炼代表性记录，注明谁执行了验证以及证据在哪里。Phase 1 已有修订保留在历史报告中。
