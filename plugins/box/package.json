@@ -1,0 +1,7 @@
+{
+  "name": "@svgframe/plugin-box",
+  "private": true,
+  "type": "module",
+  "main": "./BoxPlugin.ts",
+  "contributes": { "shapes": ["box"] }
+}
