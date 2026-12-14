@@ -1,3 +1,7 @@
 {
-  "plugins": []
+  "plugins": [
+    { "module": "./plugins/box" },
+    { "module": "./plugins/box-attributes" },
+    { "module": "./plugins/box-tag" }
+  ]
 }
