@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import StatsPlugin from "../../plugins/stats/StatsPlugin";
 import { createDefaultRuntime } from "../../src/app/DefaultRuntime";
 import { Pair } from "../contracts/Pair";
@@ -13,10 +14,10 @@ import { helpFromPlan } from "../helpFromPlan";
 const require = createRequire(import.meta.url);
 const manifest = require("../../plugins/stats/package.json");
 
-function statsRuntime(plugin = new StatsPlugin()) {
+function statsRuntime() {
   const runtime = createDefaultRuntime();
   const batch = runtime.beginRegistration();
-  plugin.activate(batch.context);
+  new StatsPlugin().activate(batch.context);
   assert.deepEqual(batch.names(), {
     commands: [], shapes: [], attributes: [], decorators: [], ...manifest.contributes,
   });
@@ -104,15 +105,29 @@ it("stats preserves SVG, the save lock, and both history stacks", t => {
   assert.deepEqual(session.executeLine("redo"), ["rect#r moved to (10,0)"]);
 });
 
-it("stats package entry activates the same command as a static import", async () => {
-  const entry = require.resolve("../../plugins/stats");
-  const { default: PackagePlugin }: typeof import("../../plugins/stats/StatsPlugin") =
-    await import(pathToFileURL(entry).href);
+it("stats is loaded by the CLI config and can be disabled with enabled:false", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "stats-config-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const disabled = path.join(dir, "disabled.json");
+  const modulePath = fileURLToPath(new URL("../../plugins/stats", import.meta.url));
+  writeFileSync(disabled, JSON.stringify({ plugins: [{ module: modulePath, enabled: false }] }));
 
-  const run = (plugin: StatsPlugin) => {
-    const session = statsRuntime(plugin).createSession();
-    return ["help", "init", "stats", "create circle c 0 0 1", "stats"]
-      .flatMap(line => session.executeLine(line)).join("\n");
+  const program = fileURLToPath(new URL("../../src/app/Program.ts", import.meta.url));
+  const enabled = fileURLToPath(new URL("../../plugins.config.json", import.meta.url));
+  const run = (config: string) => {
+    const result = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), program, "--config", config], {
+      cwd: dir, input: "help\ninit\ncreate circle c 0 0 1\nstats\n", encoding: "utf8", timeout: 20000,
+    });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    return result.stdout;
   };
-  assert.equal(run(new PackagePlugin()), run(new StatsPlugin()));
+  const output = run(enabled);
+  assert.match(output, /^stats +count shapes and containers$/m);
+  assert.match(output, /^circle: 1  \(total 1, containers 0\)$/m);
+  assert.doesNotMatch(output, /^error:/m);
+  const off = run(disabled);
+  assert.doesNotMatch(off, /^stats +count shapes and containers$/m);
+  assert.match(off, /^error: unknown command: stats$/m);
 });
