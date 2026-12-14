@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import { PassThrough, Readable } from "node:stream";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { it } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { ModifiedStarDecorator } from "../../plugins/modified-star/ModifiedStarDecorator";
-import ModifiedStarPlugin from "../../plugins/modified-star/ModifiedStarPlugin";
 import type { DocumentView, ShapeView } from "../../src/api";
-import { createDefaultRuntime } from "../../src/app/DefaultRuntime";
-import { Repl } from "../../src/cli/Repl";
 
 function rect(id: string, parentId: string | null, fields: ShapeView["fields"] = {}): ShapeView {
   return { id, parentId, fields, kind: "rect", tag: "rect", isContainer: false, children: [] };
@@ -82,31 +81,39 @@ it("modified-star distinguishes canvas changes, sibling order, deletion and repa
   }
 });
 
-it("modified-star package resolution and explicit import yield identical REPL output", async () => {
-  const require = createRequire(import.meta.url);
-  const manifest = require("../../plugins/modified-star/package.json");
-  const entry = pathToFileURL(require.resolve("../../plugins/modified-star"));
-  const { default: PackagePlugin }: typeof import("../../plugins/modified-star/ModifiedStarPlugin") =
-    await import(entry.href);
+it("modified-star loads through the CLI config and honors enabled:false", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "modified-star-config-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const disabled = path.join(dir, "disabled.json");
+  const modulePath = fileURLToPath(new URL("../../plugins/modified-star", import.meta.url));
+  writeFileSync(disabled, JSON.stringify({ plugins: [{ module: modulePath, enabled: false }] }));
 
-  const replay = async (plugin: ModifiedStarPlugin) => {
-    const runtime = createDefaultRuntime();
-    const batch = runtime.beginRegistration();
-    plugin.activate(batch.context);
-    assert.deepEqual(batch.names(), {
-      commands: [], shapes: [], attributes: [], decorators: [], ...manifest.contributes,
+  const program = fileURLToPath(new URL("../../src/app/Program.ts", import.meta.url));
+  const enabled = fileURLToPath(new URL("../../plugins.config.json", import.meta.url));
+  const fixture = fileURLToPath(new URL("../fixtures/minimal.svg", import.meta.url));
+  const input = [
+    `read "${fixture}"`, "tree", "create rect added 1 2 3 4 in flow", "tree", "undo", "tree", "",
+  ].join("\n");
+  const run = (config: string) => {
+    const result = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), program, "--config", config], {
+      cwd: dir, input, encoding: "utf8", timeout: 20000,
     });
-    batch.commit();
-    const input = Readable.from(["init\ncreate g outer\ncreate rect r 0 0 5 5 in outer\ntree\nundo\ntree\n"]);
-    const chunks: Buffer[] = [];
-    const output = new PassThrough();
-    output.on("data", (chunk: Buffer) => chunks.push(chunk));
-    await new Repl(runtime.createSession(), input, output).run();
-    return Buffer.concat(chunks);
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.doesNotMatch(result.stdout, /^error:/m);
+    return result.stdout;
   };
 
-  const direct = await replay(new ModifiedStarPlugin());
-  assert.match(direct.toString("utf8"), /^svg \(800x600\) \*$/m);
-  assert.doesNotMatch(direct.toString("utf8"), /^error:/m);
-  assert.deepEqual(await replay(new PackagePlugin()), direct);
+  const output = run(enabled);
+  const trees = output.split(/\nsvg> (?:\n|$)/).filter(reply => reply.startsWith("svg (400x200)"));
+  assert.equal(trees.length, 3);
+  assert.equal(trees[0], trees[2]);
+  assert.doesNotMatch(trees[0], / \*$/m);
+  const markedRows = trees[1].split("\n").filter(row => row.endsWith(" *"));
+  assert.equal(markedRows.length, 3);
+  assert.deepEqual(markedRows.slice(0, 2), ["svg (400x200) *", "└── g#flow *"]);
+  assert.match(markedRows[2], /^\s+└── rect#added\s+.* \*$/);
+
+  assert.equal(run(disabled), output.replace(/ \*$/gm, ""));
 });
