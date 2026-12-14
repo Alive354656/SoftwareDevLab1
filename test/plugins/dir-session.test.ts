@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PassThrough, Readable } from "node:stream";
 import { it } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import DirPlugin from "../../plugins/dir/DirPlugin";
 import { createDefaultRuntime } from "../../src/app/DefaultRuntime";
-import { Repl } from "../../src/cli/Repl";
 import { helpFromPlan } from "../helpFromPlan";
 
 const require = createRequire(import.meta.url);
@@ -94,39 +93,46 @@ it("dir leaves cwd, document, history and change notifications untouched on succ
   assert.deepEqual(session.executeLine("redo"), ["rect#start moved to (35,70)"]);
 });
 
-it("dir package and explicit registration produce identical REPL bytes from a fixed cwd", async t => {
-  const root = mkdtempSync(path.join(tmpdir(), "plugin-dir-repl-"));
+it("dir loads through CLI configuration, honors enabled:false, and keeps the working directory", t => {
+  const root = mkdtempSync(path.join(tmpdir(), "plugin-dir-cli-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cwd = path.join(root, "working");
-  mkdirSync(cwd);
-  mkdirSync(path.join(cwd, "docs"));
-  writeFileSync(path.join(cwd, ".hidden"), "");
-  writeFileSync(path.join(cwd, "sample.txt"), "");
-  const saved = path.join(root, "saved.svg");
-  const { default: PackagePlugin }: typeof import("../../plugins/dir/DirPlugin") =
-    await import(pathToFileURL(require.resolve("../../plugins/dir")).href);
+  const other = fileURLToPath(new URL("../fixtures/other.svg", import.meta.url));
+  mkdirSync(path.join(cwd, "empty"), { recursive: true });
+  copyFileSync(other, path.join(cwd, "other.svg"));
 
-  const replay = async (plugin: DirPlugin) => {
-    const commands = ["help", "dir", `read "${svg}"`, "dir", `save "${saved}"`, "dir"];
-    const chunks: Buffer[] = [];
-    const output = new PassThrough();
-    output.on("data", (chunk: Buffer) => chunks.push(chunk));
-    const session = dirRuntime(plugin).createSession();
-    await new Repl(session, Readable.from(commands.map(line => line + "\n")), output).run();
-    return Buffer.concat(chunks);
+  const program = fileURLToPath(new URL("../../src/app/Program.ts", import.meta.url));
+  const enabled = fileURLToPath(new URL("../../plugins.config.json", import.meta.url));
+  const disabled = path.join(root, "disabled.json");
+  const modulePath = fileURLToPath(new URL("../../plugins/dir", import.meta.url));
+  writeFileSync(disabled, JSON.stringify({ plugins: [{ module: modulePath, enabled: false }] }));
+
+  const run = (config: string, commands: readonly string[]) => {
+    const result = spawnSync(
+      process.execPath,
+      ["--import", import.meta.resolve("tsx"), program, "--config", config],
+      { cwd, input: commands.join("\n") + "\n", encoding: "utf8", timeout: 20000 },
+    );
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    return result.stdout;
   };
 
-  const initialCwd = process.cwd();
-  try {
-    process.chdir(cwd);
-    const explicit = await replay(new DirPlugin());
-    const transcript = explicit.toString("utf8");
-    const listing = "\n[DIR]  docs\n[FILE]  .hidden\n[FILE]  sample.txt\n";
-    assert.equal(transcript.split(listing).length - 1, 3);
-    assert.doesNotMatch(transcript, /error:/);
-    unlinkSync(saved);
-    assert.deepEqual(await replay(new PackagePlugin()), explicit);
-  } finally {
-    process.chdir(initialCwd);
-  }
+  const saved = path.join(root, "saved.svg");
+  const output = run(enabled, [
+    "help", "dir", 'read "' + other + '"', "dir", 'save "' + saved + '"', "dir",
+  ]);
+  assert.match(output, /^dir +list the current directory$/m);
+  assert.doesNotMatch(output, /^error:/m);
+  const listing = "[DIR]  empty\n[FILE]  other.svg";
+  const replies = [
+    listing, `warning: assigned id rect1 to unnamed <rect>\nread ${other} (7 elements)`,
+    listing, `saved to ${saved} (7 elements)`, listing,
+  ];
+  assert.ok(output.endsWith(replies.map(reply => "\n" + reply + "\nsvg> ").join("")), output);
+
+  const off = run(disabled, ["help", "dir"]);
+  assert.doesNotMatch(off, /^dir +list the current directory$/m);
+  assert.match(off, /^error: unknown command: dir$/m);
 });
