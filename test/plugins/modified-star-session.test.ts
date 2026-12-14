@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
@@ -87,6 +87,27 @@ it("modified-star resets on document changes and isolates simultaneous sessions"
   assertTree(second, [" *", " *", "", "", " *"]);
   execute(second, `read "${fixture}"`);
   assertTree(second, ["", "", "", "", ""]);
+});
+
+it("modified-star uses the saved SVG precision for round-trip movement", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "modified-star-precision-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const before = path.join(dir, "before.svg");
+  const after = path.join(dir, "after.svg");
+  const session = createSession(new ModifiedStarPlugin());
+
+  execute(session, "init", "create rect r 0.1 0 1 1", `save "${before}"`);
+  const savedTree = session.executeLine("tree");
+  execute(session, "move r 0.2 0", "move r -0.2 0");
+  const roundTripTree = session.executeLine("tree");
+  execute(session, `save "${after}"`);
+  assert.deepEqual(readFileSync(after), readFileSync(before));
+  assert.deepEqual(roundTripTree, savedTree);
+
+  execute(session, "move r 0.00000001 0");
+  assertTree(session, [" *", " *"]);
+  execute(session, "undo");
+  assert.deepEqual(session.executeLine("tree"), savedTree);
 });
 
 it("modified-star composes with a type label in registration order and can be disabled", () => {

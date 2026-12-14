@@ -69,6 +69,7 @@ it("modified-star distinguishes canvas changes, sibling order, deletion and repa
   star.onBaseline(view([left, right]));
 
   for (const [current, expected] of [
+    [view([left, right], 800.000000001), []],
     [view([left, right], 900), ["canvas"]],
     [view([right, left]), ["canvas"]],
     [view([group("left", b, a), right]), ["canvas", "left"]],

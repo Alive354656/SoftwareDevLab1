@@ -1,4 +1,11 @@
-import type { DocumentView, ShapeView, TreeDecorator, TreeRow } from "../../src/api";
+import { NumberText, type DocumentView, type ShapeView, type TreeDecorator, type TreeRow } from "../../src/api";
+
+type FieldValue = ShapeView["fields"][string];
+
+function sameValue(left: FieldValue, right: FieldValue): boolean {
+  return left === right || (typeof left === "number" && typeof right === "number" &&
+    Number.isFinite(left) && Number.isFinite(right) && NumberText.format(left) === NumberText.format(right));
+}
 
 function sameOrder(left: readonly ShapeView[], right: readonly ShapeView[]): boolean {
   return left.length === right.length && left.every((node, index) => node.id === right[index].id);
@@ -13,7 +20,7 @@ function sameNode(node: ShapeView, saved: ShapeView): boolean {
 
   const keys = Object.keys(node.fields);
   return keys.length === Object.keys(saved.fields).length && keys.every(key =>
-    Object.hasOwn(saved.fields, key) && node.fields[key] === saved.fields[key]);
+    Object.hasOwn(saved.fields, key) && sameValue(node.fields[key], saved.fields[key]));
 }
 
 export class ModifiedStarDecorator implements TreeDecorator {
@@ -33,7 +40,7 @@ export class ModifiedStarDecorator implements TreeDecorator {
 
     this.dirtyIds.clear();
     // 有序子节点包含删除和重排的信息，画布的有序子节点单独比较。
-    this.canvasDirty = view.width !== baseline.width || view.height !== baseline.height ||
+    this.canvasDirty = !sameValue(view.width, baseline.width) || !sameValue(view.height, baseline.height) ||
       !sameOrder(view.roots, baseline.roots);
 
     for (const node of view.walk()) {
