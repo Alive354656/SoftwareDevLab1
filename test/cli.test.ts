@@ -47,7 +47,7 @@ describe("cli", () => {
   });
 
   it("prints the banner and answers the shell script", { timeout: 20000 }, async () => {
-    const child = spawn("npm", ["run", "cli"], {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/app/Program.ts"], {
       cwd: root,
       stdio: ["pipe", "pipe", "pipe"],
     });

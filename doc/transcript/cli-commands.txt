@@ -1,0 +1,14 @@
+dir
+init
+stats
+create g scene
+create circle c1 10 10 2 in scene
+create rect r 1 2 3 4
+create circle c2 4 5 2
+stats
+tree
+undo
+stats
+redo
+tree
+dir
