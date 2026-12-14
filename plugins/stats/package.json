@@ -1,0 +1,9 @@
+{
+  "name": "@svgframe/plugin-stats",
+  "private": true,
+  "type": "module",
+  "main": "./StatsPlugin.ts",
+  "contributes": {
+    "commands": ["stats"]
+  }
+}
