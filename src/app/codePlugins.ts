@@ -7,5 +7,9 @@ export function codePlugins(): PluginEntry[] {
       module: "../../plugins/stats",
       create: async () => new (await import("../../plugins/stats/StatsPlugin")).default(),
     },
+    {
+      module: "../../plugins/dir",
+      create: async () => new (await import("../../plugins/dir/DirPlugin")).default(),
+    },
   ];
 }
