@@ -11,5 +11,9 @@ export function codePlugins(): PluginEntry[] {
       module: "../../plugins/dir",
       create: async () => new (await import("../../plugins/dir/DirPlugin")).default(),
     },
+    {
+      module: "../../plugins/modified-star",
+      create: async () => new (await import("../../plugins/modified-star/ModifiedStarPlugin")).default(),
+    },
   ];
 }
