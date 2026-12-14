@@ -52,6 +52,19 @@ it("dir reports an empty directory from an empty adapter result", () => {
   assert.equal(new DirCommand([], { read: () => [] }).execute(query), "(empty directory)");
 });
 
+it("dir makes control characters visible and distinct from literal escape sequences", () => {
+  const names = ["ctrl\b\x1b\t", String.raw`ctrl\x08\x1b\x09`, "extended\x7f\x9b"];
+  const command = new DirCommand([], {
+    read: () => names.map(name => ({ name, isDirectory: false })),
+  });
+
+  assert.deepEqual(command.execute(query).split("\n"), [
+    String.raw`[FILE]  ctrl\x08\x1b\x09`,
+    String.raw`[FILE]  ctrl\\x08\\x1b\\x09`,
+    String.raw`[FILE]  extended\x7f\x9b`,
+  ]);
+});
+
 it("dir rejects extra arguments before consulting the adapter", () => {
   const command = new DirCommand(["extra"], {
     read: () => assert.fail("argument validation should not read the directory"),

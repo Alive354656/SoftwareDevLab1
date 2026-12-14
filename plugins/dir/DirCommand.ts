@@ -32,7 +32,11 @@ export class DirCommand implements Command {
     if (ordered.length === 0) return "(empty directory)";
     return ordered.map(entry => {
       const marker = entry.isDirectory ? "[DIR]" : "[FILE]";
-      const name = entry.name.replace(/\\/g, "\\\\").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+      const name = entry.name
+        .replace(/\\/g, "\\\\")
+        .replace(/\r/g, "\\r")
+        .replace(/\n/g, "\\n")
+        .replace(/[\x00-\x1f\x7f-\x9f]/g, char => "\\x" + char.charCodeAt(0).toString(16).padStart(2, "0"));
       return `${marker}  ${name}`;
     }).join("\n");
   }
