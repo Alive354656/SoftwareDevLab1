@@ -30,7 +30,7 @@ describe("cli", () => {
         "g#scene\n├── ellipse#e  cx=12 cy=16 rx=4 ry=8\n└── rect#r     x=1 y=2 w=3 h=4",
       ],
     ] as const;
-    const result = spawnSync(process.execPath, ["--import", "tsx", "src/app/Program.ts"], {
+    const result = spawnSync(process.execPath, ["--import", "tsx", "src/app/Program.ts", "--config", "test/fixtures/empty-plugins.json"], {
       cwd: root,
       input: steps.map(([command]) => command + "\n").join(""),
       timeout: 20000,
@@ -47,7 +47,7 @@ describe("cli", () => {
   });
 
   it("prints the banner and answers the shell script", { timeout: 20000 }, async () => {
-    const child = spawn("npm", ["run", "cli"], {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/app/Program.ts", "--config", "test/fixtures/empty-plugins.json"], {
       cwd: root,
       stdio: ["pipe", "pipe", "pipe"],
     });

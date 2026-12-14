@@ -1,0 +1,14 @@
+init
+canvas
+canvas 640 480
+create g scene
+create g marks in scene
+create ellipse e 6 8 2 4 in marks
+create rect r 1 2 3 4
+addto marks r
+scale e 2
+front e
+back e
+show e
+ungroup marks
+tree scene

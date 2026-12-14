@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { it, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,10 +14,9 @@ const contributes = {
 
 // 复制示例到独立包，保留 ../../src/api 导入和同一份实际内核源码。
 function example(t: TestContext, esm: boolean) {
-  const root = mkdtempSync(path.join(tmpdir(), "plugin-package-"));
+  const root = mkdtempSync(fileURLToPath(new URL("../../.plugin-package-", import.meta.url)));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  symlinkSync(fileURLToPath(new URL("../../src", import.meta.url)), path.join(root, "src"), "dir");
-  const dir = path.join(root, "plugins", "example");
+  const dir = path.join(root, "example");
   mkdirSync(dir, { recursive: true });
   for (const name of ["ExamplePlugin", "Pair", "PairPaint", "ProbeCommand", "RecordingDecorator"]) {
     copyFileSync(new URL(`./${name}.ts`, import.meta.url), path.join(dir, name + ".ts"));
@@ -58,7 +56,7 @@ async function exercise(Type: new () => Plugin, file: string) {
 it("loads a separate ESM package by static and dynamic import", async t => {
   const { root, entry, file } = example(t, true);
   const host = path.join(root, "host.mts");
-  writeFileSync(host, 'import Example from "./plugins/example/ExamplePlugin.ts"; export default Example;');
+  writeFileSync(host, 'import Example from "./example/ExamplePlugin.ts"; export default Example;');
   await exercise((await import(pathToFileURL(host).href)).default, file);
   await exercise((await import(pathToFileURL(entry).href)).default, file);
 });
