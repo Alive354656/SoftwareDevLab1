@@ -49,8 +49,10 @@ function resolveEntry(specifier: string, anchor: string): PluginLocation {
   const parent = anchor.startsWith("file:") ? new URL(anchor) : pathToFileURL(anchor);
   if (path.isAbsolute(specifier) || /^\.{1,2}[\\/]/.test(specifier)) {
     const target = path.resolve(path.dirname(fileURLToPath(parent)), specifier);
-    const entry = pathToFileURL(createRequire(parent).resolve(specifier));
-    const manifest = statSync(target, { throwIfNoEntry: false })?.isDirectory()
+    // 目录与同名文件并存时，末尾的分隔符保证入口和清单都来自该目录。
+    const isDirectory = statSync(target, { throwIfNoEntry: false })?.isDirectory();
+    const entry = pathToFileURL(createRequire(parent).resolve(isDirectory ? target + path.sep : specifier));
+    const manifest = isDirectory
       ? path.join(target, "package.json") : findPackageJSON(entry);
     if (!manifest) throw Error("missing manifest");
     return { entry, manifest };

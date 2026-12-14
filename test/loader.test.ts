@@ -171,6 +171,25 @@ it("uses the package root even when dist has a module format manifest", async t 
   assert.match(editor.executeLine("tree")[0], /first\s*second$/);
 });
 
+for (const ext of ["js", "ts"]) {
+  it(`loads a directory and its own manifest even beside a same-named .${ext} file`, async t => {
+    const f = fixture(t);
+    f.pkg("local", ["file"], tag);
+    f.pkg("local/mark", ["dir"], tag);
+    writeFileSync(path.join(f.root, "local", `mark.${ext}`), `export default class {
+      activate(ctx, opts) { ctx.registerDecorator(opts.id, { decorate: () => "FILE" }); }
+    }`);
+    await f.run(
+      { module: "./local/mark", options: { id: "dir", label: "DIR" } },
+      { module: `./local/mark.${ext}`, options: { id: "file" } },
+    );
+    assert.deepEqual(f.errors, []);
+    const editor = f.runtime.createSession();
+    editor.executeLine("init");
+    assert.match(editor.executeLine("tree")[0], /DIR\s+FILE$/);
+  });
+}
+
 it("rejects a misleading dist declaration and releases the staged name", async t => {
   const f = fixture(t);
   nestedPackage(f.root, "node_modules/@example/bad", "wrong", "mark");
