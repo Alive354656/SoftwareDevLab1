@@ -2,6 +2,9 @@
   "plugins": [
     { "module": "./plugins/stats" },
     { "module": "./plugins/dir" },
+    { "module": "./plugins/box" },
+    { "module": "./plugins/box-attributes" },
+    { "module": "./plugins/box-tag" },
     { "module": "./plugins/modified-star" }
   ]
 }

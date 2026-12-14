@@ -14,7 +14,8 @@ export class Program {
       await loader.configure(args.length === 2 ? args[1] : "");
     } else {
       const { codePlugins } = await import("./codePlugins");
-      await loader.load(codePlugins(), import.meta.url);
+      const entries = args[0] === "--no-plugins" ? [] : codePlugins();
+      await loader.load(entries, import.meta.url);
     }
     await new Repl(runtime.createSession(), input, output).run();
   }

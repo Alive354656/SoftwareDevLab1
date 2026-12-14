@@ -93,8 +93,14 @@ it("dir reads real direct entries, including hidden entries and links as files",
   writeFileSync(path.join(cwd, "docs", "nested.svg"), "");
   writeFileSync(path.join(cwd, ".environment"), "");
   writeFileSync(path.join(cwd, "demo.svg"), "");
-  symlinkSync("docs", path.join(cwd, "docs-link"), "dir");
-  symlinkSync("missing.svg", path.join(cwd, "dangling-link"), "file");
+  // Windows 普通用户可创建目录联接，Dirent 同样将其识别为链接。
+  if (process.platform === "win32") {
+    symlinkSync(path.join(cwd, "docs"), path.join(cwd, "docs-link"), "junction");
+    symlinkSync(path.join(cwd, "missing"), path.join(cwd, "dangling-link"), "junction");
+  } else {
+    symlinkSync("docs", path.join(cwd, "docs-link"), "dir");
+    symlinkSync("missing.svg", path.join(cwd, "dangling-link"), "file");
+  }
 
   assert.equal(command.execute({ cwd, document: null }), [
     "[DIR]  .config",
