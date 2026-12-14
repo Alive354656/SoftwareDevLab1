@@ -1,0 +1,9 @@
+{
+  "name": "@svgframe/plugin-modified-star",
+  "private": true,
+  "type": "module",
+  "main": "./ModifiedStarPlugin.ts",
+  "contributes": {
+    "decorators": ["modified-star"]
+  }
+}
