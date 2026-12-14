@@ -6,7 +6,9 @@
   "scripts": {
     "cli": "tsx src/app/Program.ts",
     "test": "tsx --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "metrics": "node scripts/metrics.mjs",
+    "replay": "node scripts/replay.mjs"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.8"

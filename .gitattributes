@@ -1,0 +1,5 @@
+doc/transcript/*.txt text eol=lf
+*.stdout -text -whitespace
+test/fixtures/*.svg -text
+test/fixtures/phase1/*.svg -text
+doc/实现计划.md text eol=lf

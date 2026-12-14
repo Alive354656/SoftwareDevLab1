@@ -427,14 +427,15 @@ describe("svg io", { concurrency: 1 }, () => {
       assertNoTemporary(dir);
 
       writeFileSync(path.join(dir, "old.svg"), "old", "utf8");
-      chmodSync(dir, 0o555);
+      const target = process.platform === "win32" ? path.join(dir, "old.svg") : dir;
+      chmodSync(target, 0o555);
       try {
         const old = path.join(dir, "old.svg");
         assert.deepEqual(run(editor, `save ${quote(old)}`), [`error: cannot write file: ${old}`]);
         assert.equal(readFileSync(old, "utf8"), "old");
         assert.equal(fingerprint(editor), before);
       } finally {
-        chmodSync(dir, 0o755);
+        chmodSync(target, 0o755);
       }
     });
   });
