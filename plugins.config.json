@@ -1,6 +1,7 @@
 {
   "plugins": [
     { "module": "./plugins/stats" },
+    { "module": "./plugins/dir" },
     { "module": "./plugins/modified-star" }
   ]
 }
