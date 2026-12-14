@@ -1,0 +1,7 @@
+{
+  "name": "@svgframe/plugin-box-tag",
+  "private": true,
+  "type": "module",
+  "main": "./BoxTagPlugin.ts",
+  "contributes": { "decorators": ["box-tag"] }
+}
