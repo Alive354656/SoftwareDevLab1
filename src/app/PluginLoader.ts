@@ -49,9 +49,9 @@ function resolveEntry(specifier: string, anchor: string): PluginLocation {
   const parent = anchor.startsWith("file:") ? new URL(anchor) : pathToFileURL(anchor);
   if (path.isAbsolute(specifier) || /^\.{1,2}[\\/]/.test(specifier)) {
     const target = path.resolve(path.dirname(fileURLToPath(parent)), specifier);
-    // 目录与同名文件并存时，末尾的分隔符保证入口和清单都来自该目录。
+    // Node 用末尾的 / 标识目录请求。Windows 的 path.sep 仍会触发同名文件探测。
     const isDirectory = statSync(target, { throwIfNoEntry: false })?.isDirectory();
-    const entry = pathToFileURL(createRequire(parent).resolve(isDirectory ? target + path.sep : specifier));
+    const entry = pathToFileURL(createRequire(parent).resolve(isDirectory ? target + "/" : specifier));
     const manifest = isDirectory
       ? path.join(target, "package.json") : findPackageJSON(entry);
     if (!manifest) throw Error("missing manifest");
