@@ -145,3 +145,73 @@ it("isolates code plugin imports and constructors and never evaluates the code t
   writeFileSync(f.config, '{"plugins":[]}');
   assert.doesNotMatch(cli("--config", f.config), /error:|\*/);
 });
+
+function nestedPackage(root: string, name: string, declared: string, inner?: string) {
+  const dir = path.join(root, name);
+  mkdirSync(path.join(dir, "dist"), { recursive: true });
+  writeFileSync(path.join(dir, "package.json"), JSON.stringify({
+    name: path.basename(name), type: "module", main: "./dist/index.js", exports: "./dist/index.js",
+    contributes: { decorators: [declared] },
+  }));
+  writeFileSync(path.join(dir, "dist/package.json"), JSON.stringify({
+    type: "module", contributes: inner ? { decorators: [inner] } : undefined,
+  }));
+  writeFileSync(path.join(dir, "dist/index.js"), tag);
+}
+
+it("uses the package root even when dist has a module format manifest", async t => {
+  const f = fixture(t);
+  nestedPackage(f.root, "node_modules/mark", "mark");
+  nestedPackage(f.root, "local", "local");
+  await f.run({ module: "mark", options: { id: "mark", label: "first" } },
+    { module: "./local", options: { id: "local", label: "second" } });
+  assert.deepEqual(f.errors, []);
+  const editor = f.runtime.createSession();
+  assert.deepEqual(editor.executeLine("init"), ["canvas 800x600 created"]);
+  assert.match(editor.executeLine("tree")[0], /first\s*second$/);
+});
+
+it("rejects a misleading dist declaration and releases the staged name", async t => {
+  const f = fixture(t);
+  nestedPackage(f.root, "node_modules/@example/bad", "wrong", "mark");
+  f.pkg("next", ["mark"], tag);
+  await f.run({ module: "@example/bad", options: { id: "mark", label: "bad" } },
+    { module: "./next", options: { id: "mark", label: "reused" } });
+  assert.equal(f.errors.length, 1);
+  assert.match(f.errors[0], /^error: plugin manifest mismatch: bad .*"wrong".*"mark"/);
+  const editor = f.runtime.createSession();
+  assert.deepEqual(editor.executeLine("init"), ["canvas 800x600 created"]);
+  assert.match(editor.executeLine("tree")[0], /reused$/);
+});
+
+it("resolves a module-sync only export from the config directory", async t => {
+  const f = fixture(t);
+  f.pkg("node_modules/sync", ["sync"], tag);
+  writeFileSync(path.join(f.root, "node_modules/sync/package.json"), JSON.stringify({
+    name: "sync", type: "module", exports: { ".": { "module-sync": "./index.js" } },
+    contributes: { decorators: ["sync"] },
+  }));
+  await f.run({ module: "sync", options: { id: "sync", label: "sync" } });
+  assert.deepEqual(f.errors, []);
+  const editor = f.runtime.createSession();
+  editor.executeLine("init");
+  assert.match(editor.executeLine("tree")[0], /sync$/);
+});
+
+it("honors runtime --conditions instead of a fixed condition list", t => {
+  const f = fixture(t);
+  f.pkg("node_modules/custom", ["flag"], tag);
+  writeFileSync(path.join(f.root, "node_modules/custom/package.json"), JSON.stringify({
+    name: "custom", type: "module", exports: { ".": { "lab-test": "./index.js", default: "./absent.js" } },
+    contributes: { decorators: ["flag"] },
+  }));
+  writeFileSync(f.config, JSON.stringify({
+    plugins: [{ module: "custom", options: { id: "flag", label: "custom-ok" } }],
+  }));
+  const result = spawnSync(process.execPath, [
+    "--conditions=lab-test", "--import", "tsx", "src/app/Program.ts", "--config", f.config,
+  ], { input: "init\ntree\n", encoding: "utf8", timeout: 15000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /error:/);
+  assert.match(result.stdout, /custom-ok/);
+});

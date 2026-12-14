@@ -1,8 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
-import { createRequire, findPackageJSON } from "node:module";
-import { resolve as resolveImport } from "import-meta-resolve";
+import { createRequire, findPackageJSON, registerHooks } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DuplicateRegistrationError, type Plugin, type RegistrationNames } from "../api";
 import type { DefaultRuntime } from "./DefaultRuntime";
 
@@ -41,15 +40,39 @@ function valid(names: unknown): names is Partial<RegistrationNames> {
     && list.every(name => typeof name === "string" && name.trim()));
 }
 
-function resolveEntry(specifier: string, anchor: string): URL {
+interface PluginLocation {
+  entry: URL;
+  manifest: string;
+}
+
+function resolveEntry(specifier: string, anchor: string): PluginLocation {
+  const parent = anchor.startsWith("file:") ? new URL(anchor) : pathToFileURL(anchor);
   if (path.isAbsolute(specifier) || /^\.{1,2}[\\/]/.test(specifier)) {
-    // 相对目录沿用 package.json main，也支持 TypeScript 入口。
-    return pathToFileURL(createRequire(anchor).resolve(specifier));
+    const target = path.resolve(path.dirname(fileURLToPath(parent)), specifier);
+    const entry = pathToFileURL(createRequire(parent).resolve(specifier));
+    const manifest = statSync(target, { throwIfNoEntry: false })?.isDirectory()
+      ? path.join(target, "package.json") : findPackageJSON(entry);
+    if (!manifest) throw Error("missing manifest");
+    return { entry, manifest };
   }
-  const parent = anchor.startsWith("file:") ? anchor : pathToFileURL(anchor).href;
-  const url = new URL(resolveImport(specifier, parent));
-  if (url.protocol !== "file:" || !statSync(url).isFile()) throw Error("missing entry");
-  return url;
+
+  // 按包名取根清单，避免 dist/package.json 覆盖插件声明。
+  const manifest = findPackageJSON(specifier, parent);
+  if (!manifest) throw Error("missing manifest");
+  // 只在本次同步解析中替换起点，保留 Node 的实际 ESM 条件和解析链。
+  const hook = registerHooks({
+    resolve(request, context, next) {
+      return next(request, request === specifier && context.parentURL === import.meta.url
+        ? { ...context, parentURL: parent.href } : context);
+    },
+  });
+  try {
+    const entry = new URL(import.meta.resolve(specifier));
+    if (entry.protocol !== "file:" || !statSync(entry).isFile()) throw Error("missing entry");
+    return { entry, manifest };
+  } finally {
+    hook.deregister();
+  }
 }
 
 function failure(name: string, error: unknown): string {
@@ -79,9 +102,9 @@ export class PluginLoader {
   async load(entries: readonly PluginEntry[], anchor: string): Promise<void> {
     for (const item of entries) {
       if (item.enabled === false) continue;
-      let url: URL;
+      let location: PluginLocation;
       try {
-        url = resolveEntry(item.module, anchor);
+        location = resolveEntry(item.module, anchor);
       } catch {
         this.report("error: plugin not found: " + item.module);
         continue;
@@ -89,11 +112,11 @@ export class PluginLoader {
       let name = item.module;
       const batch = this.runtime.beginRegistration();
       try {
-        const manifest = JSON.parse(readFileSync(findPackageJSON(url)!, "utf8"));
+        const manifest = JSON.parse(readFileSync(location.manifest, "utf8"));
         if (typeof manifest.name === "string") name = manifest.name;
         let plugin = await item.create?.();
         if (!plugin) {
-          const Type = (await import(url.href)).default;
+          const Type = (await import(location.entry.href)).default;
           if (Type === undefined) {
             this.report("error: plugin has no default export: " + item.module);
             batch.discard();

@@ -9,8 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@xmldom/xmldom": "^0.9.8",
-    "import-meta-resolve": "^4.2.0"
+    "@xmldom/xmldom": "^0.9.8"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
