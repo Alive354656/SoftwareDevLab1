@@ -2,11 +2,11 @@
   "typescript": "5.9.3",
   "delta": {
     "kernel": 236,
-    "assembly": 7,
+    "assembly": 65,
     "builtin": -39,
-    "optional": 0,
+    "optional": 88,
     "vscode": 0,
-    "cli": 204
+    "cli": 350
   },
   "base": {
     "commit": "46fe81a4e35544cc4bea74e367e0e157513b6cbc",
@@ -316,15 +316,19 @@
     ]
   },
   "target": {
-    "commit": "17b13c2c1b31c1bac7e429f87af950d721eff25b",
+    "commit": "46f69c42791639230555f232faf180d8b41ab230",
     "totals": {
+      "optional": {
+        "lines": 257,
+        "cc": 88
+      },
       "kernel": {
         "lines": 2047,
         "cc": 572
       },
       "assembly": {
-        "lines": 101,
-        "cc": 8
+        "lines": 255,
+        "cc": 66
       },
       "builtin": {
         "lines": 1589,
@@ -332,6 +336,84 @@
       }
     },
     "files": [
+      {
+        "path": "plugins/box-attributes/BoxAttributes.ts",
+        "group": "optional",
+        "lines": 26,
+        "cc": 11
+      },
+      {
+        "path": "plugins/box-attributes/BoxAttributesPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/box-tag/BoxTagPlugin.ts",
+        "group": "optional",
+        "lines": 9,
+        "cc": 4
+      },
+      {
+        "path": "plugins/box/Box.ts",
+        "group": "optional",
+        "lines": 38,
+        "cc": 6
+      },
+      {
+        "path": "plugins/box/BoxPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/dir/DirCommand.ts",
+        "group": "optional",
+        "lines": 38,
+        "cc": 16
+      },
+      {
+        "path": "plugins/dir/DirPlugin.ts",
+        "group": "optional",
+        "lines": 16,
+        "cc": 3
+      },
+      {
+        "path": "plugins/dir/DirectoryReader.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 0
+      },
+      {
+        "path": "plugins/dir/NodeDirectoryReader.ts",
+        "group": "optional",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStarDecorator.ts",
+        "group": "optional",
+        "lines": 51,
+        "cc": 32
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStarPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/stats/StatsCommand.ts",
+        "group": "optional",
+        "lines": 28,
+        "cc": 9
+      },
+      {
+        "path": "plugins/stats/StatsPlugin.ts",
+        "group": "optional",
+        "lines": 13,
+        "cc": 2
+      },
       {
         "path": "src/api/AttributeHandler.ts",
         "group": "kernel",
@@ -399,7 +481,19 @@
         "cc": 30
       },
       {
+        "path": "src/app/PluginLoader.ts",
+        "group": "assembly",
+        "lines": 132,
+        "cc": 53
+      },
+      {
         "path": "src/app/Program.ts",
+        "group": "assembly",
+        "lines": 22,
+        "cc": 5
+      },
+      {
+        "path": "src/app/codePlugins.ts",
         "group": "assembly",
         "lines": 12,
         "cc": 1

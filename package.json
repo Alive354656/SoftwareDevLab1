@@ -8,7 +8,9 @@
     "test": "tsx --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "metrics": "node scripts/metrics.mjs",
-    "replay": "node scripts/replay.mjs"
+    "replay": "node scripts/replay.mjs",
+    "audit:assembly": "node scripts/audit-assembly.mjs",
+    "test:integration": "node --unhandled-rejections=strict --import tsx --test test/integration.test.ts"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.8"

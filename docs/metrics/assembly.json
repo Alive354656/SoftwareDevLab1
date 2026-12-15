@@ -1,0 +1,151 @@
+{
+  "target": "1dc773d7d91cb6c67c827c4c8bfad4e9013c3b57",
+  "results": [
+    {
+      "packages": [
+        "plugins/stats"
+      ],
+      "A": {
+        "mode": "A",
+        "parent": "fed1e10d40925c4432088fa3e6fd6cb188718c6b",
+        "commit": "f1a5aaee40b49d535a3e54faeb68d8244a4b016f",
+        "existing": [],
+        "changes": [
+          "A\tplugins/stats/StatsCommand.ts",
+          "A\tplugins/stats/StatsPlugin.ts",
+          "A\tplugins/stats/package.json"
+        ],
+        "remaining": "M\tsrc/app/codePlugins.ts"
+      },
+      "B": {
+        "mode": "B",
+        "parent": "fed1e10d40925c4432088fa3e6fd6cb188718c6b",
+        "commit": "3317b6d727347c10f01facc8dbce94877fb75f03",
+        "existing": [],
+        "changes": [
+          "A\tplugins/stats/StatsCommand.ts",
+          "A\tplugins/stats/StatsPlugin.ts",
+          "A\tplugins/stats/package.json"
+        ],
+        "remaining": "M\tplugins.config.json"
+      },
+      "laterChanges": ""
+    },
+    {
+      "packages": [
+        "plugins/dir"
+      ],
+      "A": {
+        "mode": "A",
+        "parent": "f1a5aaee40b49d535a3e54faeb68d8244a4b016f",
+        "commit": "b97100838a01631b973eb393ae265cb9623803d4",
+        "existing": [
+          "plugins/stats/package.json"
+        ],
+        "changes": [
+          "A\tplugins/dir/DirCommand.ts",
+          "A\tplugins/dir/DirPlugin.ts",
+          "A\tplugins/dir/DirectoryReader.ts",
+          "A\tplugins/dir/NodeDirectoryReader.ts",
+          "A\tplugins/dir/package.json"
+        ],
+        "remaining": "M\tsrc/app/codePlugins.ts"
+      },
+      "B": {
+        "mode": "B",
+        "parent": "3317b6d727347c10f01facc8dbce94877fb75f03",
+        "commit": "96dd5f65f410336e2d148e9af422ad1b616abde5",
+        "existing": [
+          "plugins/stats/package.json"
+        ],
+        "changes": [
+          "A\tplugins/dir/DirCommand.ts",
+          "A\tplugins/dir/DirPlugin.ts",
+          "A\tplugins/dir/DirectoryReader.ts",
+          "A\tplugins/dir/NodeDirectoryReader.ts",
+          "A\tplugins/dir/package.json"
+        ],
+        "remaining": "M\tplugins.config.json"
+      },
+      "laterChanges": "M\tplugins/dir/DirCommand.ts"
+    },
+    {
+      "packages": [
+        "plugins/modified-star"
+      ],
+      "A": {
+        "mode": "A",
+        "parent": "b97100838a01631b973eb393ae265cb9623803d4",
+        "commit": "7ed2fe21b61c029f444e0ac81fe675d50314e686",
+        "existing": [
+          "plugins/dir/package.json",
+          "plugins/stats/package.json"
+        ],
+        "changes": [
+          "A\tplugins/modified-star/ModifiedStarDecorator.ts",
+          "A\tplugins/modified-star/ModifiedStarPlugin.ts",
+          "A\tplugins/modified-star/package.json"
+        ],
+        "remaining": "M\tsrc/app/codePlugins.ts"
+      },
+      "B": {
+        "mode": "B",
+        "parent": "96dd5f65f410336e2d148e9af422ad1b616abde5",
+        "commit": "5805a07917e412017ad74e974abb6b75f89a6639",
+        "existing": [
+          "plugins/dir/package.json",
+          "plugins/stats/package.json"
+        ],
+        "changes": [
+          "A\tplugins/modified-star/ModifiedStarDecorator.ts",
+          "A\tplugins/modified-star/ModifiedStarPlugin.ts",
+          "A\tplugins/modified-star/package.json"
+        ],
+        "remaining": "M\tplugins.config.json"
+      },
+      "laterChanges": "M\tplugins/modified-star/ModifiedStarDecorator.ts"
+    },
+    {
+      "packages": [
+        "plugins/box",
+        "plugins/box-attributes",
+        "plugins/box-tag"
+      ],
+      "A": {
+        "mode": "A",
+        "parent": "fed1e10d40925c4432088fa3e6fd6cb188718c6b",
+        "commit": "7ae3b19dde534d9e8efa687e1814185fafb671f9",
+        "existing": [],
+        "changes": [
+          "A\tplugins/box-attributes/BoxAttributes.ts",
+          "A\tplugins/box-attributes/BoxAttributesPlugin.ts",
+          "A\tplugins/box-attributes/package.json",
+          "A\tplugins/box-tag/BoxTagPlugin.ts",
+          "A\tplugins/box-tag/package.json",
+          "A\tplugins/box/Box.ts",
+          "A\tplugins/box/BoxPlugin.ts",
+          "A\tplugins/box/package.json"
+        ],
+        "remaining": "M\tsrc/app/codePlugins.ts"
+      },
+      "B": {
+        "mode": "B",
+        "parent": "fed1e10d40925c4432088fa3e6fd6cb188718c6b",
+        "commit": "e7f230263958c5626de9de7eebf50334b4cc426d",
+        "existing": [],
+        "changes": [
+          "A\tplugins/box-attributes/BoxAttributes.ts",
+          "A\tplugins/box-attributes/BoxAttributesPlugin.ts",
+          "A\tplugins/box-attributes/package.json",
+          "A\tplugins/box-tag/BoxTagPlugin.ts",
+          "A\tplugins/box-tag/package.json",
+          "A\tplugins/box/Box.ts",
+          "A\tplugins/box/BoxPlugin.ts",
+          "A\tplugins/box/package.json"
+        ],
+        "remaining": "M\tplugins.config.json"
+      },
+      "laterChanges": ""
+    }
+  ]
+}

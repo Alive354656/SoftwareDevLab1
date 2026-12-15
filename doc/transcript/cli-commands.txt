@@ -1,0 +1,15 @@
+dir
+init
+stats
+create g scene
+create box n 10 20 160 60 "查询" in scene
+create circle c 50 60 10 in scene
+create rect r 0 0 20 30
+stats
+tree
+undo
+stats
+dir
+redo
+stats
+tree
