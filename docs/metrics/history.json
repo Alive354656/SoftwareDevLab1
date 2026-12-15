@@ -2,11 +2,11 @@
   "typescript": "5.9.3",
   "delta": {
     "kernel": 236,
-    "assembly": 71,
+    "assembly": 65,
     "builtin": -39,
     "optional": 88,
     "vscode": 0,
-    "cli": 356
+    "cli": 350
   },
   "base": {
     "commit": "46fe81a4e35544cc4bea74e367e0e157513b6cbc",
@@ -316,7 +316,7 @@
     ]
   },
   "target": {
-    "commit": "9459cdbd9980251bc02534e9f846e17a96caa9c5",
+    "commit": "46f69c42791639230555f232faf180d8b41ab230",
     "totals": {
       "optional": {
         "lines": 257,
@@ -327,8 +327,8 @@
         "cc": 572
       },
       "assembly": {
-        "lines": 273,
-        "cc": 72
+        "lines": 255,
+        "cc": 66
       },
       "builtin": {
         "lines": 1589,
@@ -495,8 +495,8 @@
       {
         "path": "src/app/codePlugins.ts",
         "group": "assembly",
-        "lines": 30,
-        "cc": 7
+        "lines": 12,
+        "cc": 1
       },
       {
         "path": "src/app/defaultCommands.ts",
