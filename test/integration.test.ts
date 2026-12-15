@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { it, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -67,7 +68,7 @@ it("A and B select the same six packages, order and options through independent 
       dir: path.resolve(path.dirname(base), item.module), enabled: item.enabled ?? true, options: item.options,
     })), names.map(name => ({ dir: path.resolve("plugins", name), enabled: true, options: undefined })));
   }
-  assert.ok(a.every(item => typeof item.create === "function"));
+  assert.ok(a.every(item => !("create" in item)));
   assert.ok(b.every(item => !("create" in item)));
 });
 
@@ -197,4 +198,55 @@ it("independent A and B instances do not share baselines, dirty rows or history"
   run(second, `save "${path.join(workspace(t), "second.svg")}"`);
   assert.deepEqual(state(first), edited);
   assert.doesNotMatch(run(second, "tree"), /\*/);
+});
+
+function statsFixture(t: TestContext) {
+  const cwd = workspace(t);
+  for (const item of ["src", "plugins", "plugins.config.json"]) {
+    cpSync(path.resolve(item), path.join(cwd, item), { recursive: true });
+  }
+  const dir = path.join(cwd, "plugins/stats");
+  const main = path.join(dir, "StatsPlugin.ts");
+  const source = readFileSync(main, "utf8");
+  function cli(mode: "A" | "B") {
+    const args = mode === "A" ? [] : ["--config", "plugins.config.json"];
+    const result = spawnSync(process.execPath, ["--import", "tsx", "src/app/Program.ts", ...args], {
+      cwd, encoding: "utf8", timeout: 20000,
+      input: 'help\ninit\nstats\ncreate box n 0 0 100 40 "title"\ntree\n',
+    });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    return result.stdout;
+  }
+  return { dir, main, source, cli };
+}
+
+it("both CLI entries reject a missing default export but still activate box", t => {
+  const f = statsFixture(t);
+  writeFileSync(f.main, f.source.replace("export default class", "export class"));
+  for (const mode of ["A", "B"] as const) {
+    const output = f.cli(mode);
+    const prefix = mode === "A" ? "../../" : "./";
+    assert.deepEqual(output.split("\n").filter(line => line.startsWith("error:")), [
+      "error: plugin has no default export: " + prefix + "plugins/stats",
+      "error: unknown command: stats",
+    ]);
+    assert.doesNotMatch(output, /^stats +/m);
+    assert.match(output, /g#n \(box\) \*$/m);
+  }
+});
+
+it("both CLI entries follow a changed stats main even when the old class still exists", t => {
+  const f = statsFixture(t);
+  const file = path.join(f.dir, "package.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  manifest.main = "./Alternate.ts";
+  writeFileSync(file, JSON.stringify(manifest));
+  writeFileSync(path.join(f.dir, manifest.main),
+    f.source.replace("count shapes and containers", "alternate stats entry"));
+  const a = f.cli("A");
+  assert.equal(a, f.cli("B"));
+  assert.match(a, /^stats +alternate stats entry$/m);
+  assert.doesNotMatch(a, /^error:/m);
 });

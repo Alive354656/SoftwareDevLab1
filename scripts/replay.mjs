@@ -99,7 +99,14 @@ try {
       assert.match(text, /g#n2 \(box\) \*$/m);
       assert.match(text, /box#n2 label restored: "处理数据"/);
     } else {
-      assert.equal(text.split("[DIR]  empty\n[FILE]  other.svg\nsvg> ").length - 1, 2, text);
+      // A/B 已逐字节一致，另按输入行校验每次 dir，防止双方同时多列条目。
+      const commands = input.toString("utf8").trimEnd().split(/\r?\n/);
+      const replies = text.split(/\nsvg> (?:\n|$)/).slice(1);
+      assert.equal(replies.pop(), "", "missing final prompt");
+      assert.equal(replies.length, commands.length, "unexpected command response count");
+      const listings = commands.flatMap((command, i) => command === "dir" ? [replies[i]] : []);
+      const expected = "[DIR]  empty\n[FILE]  other.svg";
+      assert.deepEqual(listings, [expected, expected]);
       assert.equal(text.split("rect: 2  text: 1  circle: 1  (total 4, containers 2)").length - 1, 2, text);
       assert.match(text, /rect: 1  text: 1  circle: 1  \(total 3, containers 2\)/);
       assert.match(text, /g#n \(box\) \*$/m);
