@@ -13,11 +13,55 @@
 
 ## 1. VS Code 怎样扩展同一个 SVG 文件的两种视图
 
-Explorer 的标记关联文件，大纲关联正在编辑的文档。前者只为 SVG 文件附加 `[]`，后者要保留元素层级和源代码位置。两者都需要说明插件何时注册能力，宿主在何种变化后调用提供者，以及无效输入时界面如何恢复。
+**第一部分 A.3**　[扩展源码](../vscode-extension/src/) · [模块依赖图](../vscode-extension/docs/architecture.svg) · [调用时序图](../vscode-extension/docs/activation.svg) · [组员 1 协作记录](phase2/成员/组员1.md)
 
-文件装饰在显示上有叠加效果。判断它与经典 Decorator 的关系，还要检查插件是否与被装饰对象实现同一接口，是否持有并转发原对象的请求。大纲则可以从 Adapter 的角度追踪 XML 节点如何转换为宿主接受的符号和位置。两处判断均待实际实现验证。
+在 VS Code 1.105.1 的干净配置中，Markdown 大纲已经支持按层级展开和点击跳转。打开[示例 SVG](../vscode-extension/examples/demo/example.svg) 时，编辑器能识别 XML，大纲却没有符号。我们沿用宿主的界面和导航能力，分别提供文件标记和带源码位置的符号树。
 
-**复用的限制。** Phase 1 的读取器会为缺失 id 的图形分配名字，编辑器内部树也没有记录元素对应的源码范围。直接把它用作大纲数据源，可能显示文件中不存在的名字，点击定位也缺少依据。可优先评估复用树遍历方式。安装、样例、两项截图与异常输入结果由 [组员 1](phase2/成员/组员1.md) 补充。
+### 1.1 宿主与扩展如何协作
+
+VS Code 在启动完成或打开 XML 文档时可按[扩展清单](../vscode-extension/package.json#L14-L17)激活插件。[`activate(context)`](../vscode-extension/src/extension.ts#L5-L12) 登记两个提供器，并将注册句柄与文件装饰提供器交给 `context.subscriptions` 管理。注册后，宿主决定何时查询、怎样绘制和如何响应点击。这体现了控制反转。
+
+| 功能与注册入口 | 宿主回调与插件返回值 |
+| --- | --- |
+| 文件标记 · `window.registerFileDecorationProvider` | Explorer 显示文件行时，宿主调用 [`provideFileDecoration(uri)`](../vscode-extension/src/SvgDecorationProvider.ts#L13-L28)。插件筛选文件名，用 `workspace.fs.stat` 排除目录，符合条件时返回带 `[]` 的 `FileDecoration`，其余返回 `undefined`。 |
+| 原生大纲 · `languages.registerDocumentSymbolProvider` | 宿主调用 [`provideDocumentSymbols(document)`](../vscode-extension/src/SvgOutlineProvider.ts#L8-L38)。插件从 `document.getText()` 读取当前编辑内容，返回嵌套的 `DocumentSymbol`。`range` 覆盖整个元素，点击时按 `selectionRange` 定位到开始标签名。 |
+
+### 1.2 文件装饰与 Decorator、Adapter 的关系
+
+**Decorator**　经典装饰器与被包装组件实现同一接口，持有原组件并转发操作。这里 `SvgDecorationProvider` 实现的是 `FileDecorationProvider`，拿到的是 URI。Explorer 持有文件行并将标记附在行上。插件持有的[文件监听器和事件发送器](../vscode-extension/src/SvgDecorationProvider.ts#L3-L11)只在创建、删除匹配项时通知宿主重新查询，不参与绘制。
+
+**Adapter**　经典对象适配器实现调用方需要的接口，将请求转交给接口不同的已有对象。文件提供器把文件名和 `FileStat.type` 转换为宿主需要的装饰结果，承担适配职责，也自行决定标记规则。`FileDecoration` 只是返回数据。大纲提供器更接近经典对象适配器，它持有[解析器](../vscode-extension/src/SvgOutlineParser.ts)，将元素树的 UTF-16 偏移换算为宿主需要的行列范围。
+
+### 1.3 Phase 1 的解析、模型与遍历能复用到哪里
+
+我们直接复用小组 `final`（`46fe81a`）的 [minimal.svg](../vscode-extension/test/fixtures/minimal.svg) 和 [other.svg](../vscode-extension/test/fixtures/other.svg)。后者第 3 行的矩形没有 id，CLI 为寻址补名 `rect1`，大纲显示原文中的 `rect`，依靠第 3 行第 4 列的标签名定位。
+
+| 环节 | Phase 1 的能力与限制 | 扩展的选择 |
+| --- | --- | --- |
+| 解析 | [`SvgReader.read`](https://github.com/Alive354656/SoftwareDevLab1/blob/46fe81a4e35544cc4bea74e367e0e157513b6cbc/src/io/SvgReader.ts#L40-L53) 可接收字符串，但导入时会确定画布并补足 id。 | 从编辑缓冲区读取 XML 事件，保留原名和偏移。输入残缺时返回空大纲，下次请求重新解析。 |
+| 模型 | [`ElementData`](https://github.com/Alive354656/SoftwareDevLab1/blob/46fe81a4e35544cc4bea74e367e0e157513b6cbc/src/model/ElementData.ts#L6-L13) 和 [`TreeNode`](https://github.com/Alive354656/SoftwareDevLab1/blob/46fe81a4e35544cc4bea74e367e0e157513b6cbc/src/model/TreeNode.ts) 都有有序子节点，缺少完整源码范围。 | [`OutlineElement`](../vscode-extension/src/SvgOutlineParser.ts#L3-L9) 沿用有序树，增加起止偏移，只保存展示与导航所需的信息。 |
+| 遍历 | [`TreeText.collect`](https://github.com/Alive354656/SoftwareDevLab1/blob/46fe81a4e35544cc4bea74e367e0e157513b6cbc/src/model/TreeText.ts#L9-L29) 先访问父节点，再按顺序递归访问子节点，最终排成文本。 | 保留先序和兄弟顺序，用显式栈直接构造符号树，避免深层分组耗尽插件调用栈。 |
+
+### 1.4 启动与一分钟演示
+
+使用桌面版 VS Code 1.90 或更高版本、Node.js 22 或 24 和 npm。从小组仓库根目录执行以下命令。
+
+```sh
+cd vscode-extension
+npm ci
+npm run compile
+```
+
+用 VS Code 打开 **`vscode-extension/` 文件夹本身**，按 **F5** 选择“运行 SVG 扩展”。[调试配置](../vscode-extension/.vscode/launch.json)会在新窗口载入 `examples/demo`。关闭自动保存，按下表核对实机效果。行列均从 1 开始。
+
+| A.1 · Explorer 文件标记 | A.2 · Outline 层级与跳转 |
+| --- | --- |
+| [![只有 example.svg 带方括号标记](../vscode-extension/docs/images/svg-badge.png)](../vscode-extension/docs/images/svg-badge.png) | [![点击 rect#start 后定位到第 3 行第 6 列](../vscode-extension/docs/images/svg-outline.png)](../vscode-extension/docs/images/svg-outline.png) |
+| `example.svg` 旁显示 `[]`，`notes.txt` 和目录 `folder.svg` 没有标记，文件名和内容保持不变。 | 打开 `example.svg`，展开 `svg → g#flow`，点击 `rect#start` 跳到第 3 行第 6 列。`g#labels` 下的无 id 元素显示为 `text`。 |
+
+**未保存编辑与异常恢复**　将第 3 行的 `id="start"` 改为 `id="draft"`，大纲[更新为 `rect#draft`](../vscode-extension/docs/images/svg-outline-draft.png)。删去第 8 行 `</svg>` 的 `>`，[大纲清空](../vscode-extension/docs/images/svg-outline-incomplete.png)，编辑器仍可操作。撤销删除后，[`rect#draft` 和 `text` 恢复](../vscode-extension/docs/images/svg-outline-recovered.png)，说明大纲使用当前缓冲区。
+
+**验证范围**　在扩展目录运行 `npm test` 和 `npm run test:host`，分别通过 6 项纯测试和 7 组宿主检查。[文件标记测试](../vscode-extension/test/host/index.ts#L53-L108)直接查询提供器，注册是否生效另用[临时副本对照](../vscode-extension/README.md#L168-L177)验证。为过滤 macOS 元数据，插件跳过以 `._` 开头的文件名，合法的 [`._logo.svg`](../vscode-extension/docs/images/svg-badge-appledouble.jpg) 也会失去标记。
 
 ## 2. SVG 编辑器的模块与依赖
 
