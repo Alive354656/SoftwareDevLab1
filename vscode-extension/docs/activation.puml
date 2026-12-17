@@ -1,0 +1,51 @@
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 21
+skinparam titleFontColor #153450
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam sequence {
+  ArrowColor #315F80
+  ArrowFontColor #173B57
+  LifeLineBorderColor #A3B6CA
+  ParticipantBorderColor #5883AC
+  ParticipantBackgroundColor #E9F3FF
+  ParticipantFontColor #153450
+  ParticipantFontSize 15
+  DividerBackgroundColor #EFF4FA
+  DividerBorderColor #D3E1F0
+  DividerFontColor #234A70
+  MessageAlign center
+}
+skinparam participantPadding 14
+skinparam sequenceMessageAlign center
+skinparam BoxPadding 8
+
+title VS Code 如何调用扩展
+participant "**VS Code**\n宿主" as Host #FFF3DB
+participant "**extension.ts**\n扩展入口" as Entry
+participant "**SvgDecorationProvider**\n文件标记" as Badge
+participant "**SvgOutlineProvider**\n文档符号" as Outline
+participant "**SvgOutlineParser**\n元素解析" as Parser #E0F5EC
+
+== 激活与注册 ==
+Host -> Entry : activate(context)
+Entry -> Badge : 创建
+Entry -> Host : registerFileDecorationProvider()
+Entry -> Outline : 创建
+Entry -> Host : registerDocumentSymbolProvider()
+== Explorer 请求文件标记 ==
+Host -> Badge : provideFileDecoration(uri)
+Badge --> Host : FileDecoration 或 undefined
+== Outline 请求大纲 · 编辑后可再次请求 ==
+Host -> Outline : provideDocumentSymbols(document)
+Outline -> Parser : parse(当前文本)
+Parser --> Outline : 元素树或空数组
+Outline -> Outline : 显式栈转换层级和范围
+Outline --> Host : DocumentSymbol[]
+Host -> Host : 展示大纲，点击时定位源码
+@enduml
