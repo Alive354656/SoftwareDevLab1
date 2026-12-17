@@ -1,0 +1,58 @@
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 21
+skinparam titleFontColor #153450
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam sequence {
+  ArrowColor #315F80
+  ArrowFontColor #173B57
+  LifeLineBorderColor #A3B6CA
+  ParticipantBorderColor #5883AC
+  ParticipantBackgroundColor #E9F3FF
+  ParticipantFontColor #153450
+  ParticipantFontSize 15
+  DividerBackgroundColor #EFF4FA
+  DividerBorderColor #D3E1F0
+  DividerFontColor #234A70
+  MessageAlign center
+}
+skinparam participantPadding 14
+skinparam sequenceMessageAlign center
+skinparam BoxPadding 8
+
+title 从使用扩展点到设计扩展点
+participant "**宿主**\n负责激活与调用" as Host #FFF3DB
+participant "**插件入口**\n登记能力" as Entry
+participant "**提供器或装饰器**\n回答查询" as Provider #E0F5EC
+participant "**视图或渲染器**\n组合显示结果" as View #FFF3DB
+
+== Phase 1　命令行显示图形树 ==
+Host -> View : Document.renderTree() 调用 TreeText.render(root)
+View --> Host : 带缩进和几何信息的树形文本
+
+== 第一部分　扩展 VS Code 的文件视图 ==
+Host -> Entry : VS Code 调用 activate(context)
+Entry -> Provider : 创建 SvgDecorationProvider
+Entry -> Host : registerFileDecorationProvider(badges)
+Host -> Provider : provideFileDecoration(uri)
+Provider --> Host : FileDecoration 或 undefined
+Host -> View : Explorer 将 [] 附加到符合条件的文件行
+
+== 第二部分　为 CLI 的树行设计扩展点 ==
+Host -> Entry : PluginLoader 调用 activate(context)
+Entry -> Host : registerDecorator("box-tag", this)
+note over Entry, Provider #F0F8F3
+  BoxTagPlugin 同时承担入口与装饰器两个角色
+end note
+Host -> View : TreeDecorations 经 Document 传入行后缀回调
+View -> Host : 回调请求当前行的后缀
+Host -> Provider : TreeDecorations 调用 decorate(row)
+Provider --> Host : 类型为 box 时返回 (box)，否则返回空串
+Host --> View : 按注册顺序组合后缀
+View --> Host : 包含 g#n1 (box) 的树形文本
+@enduml
