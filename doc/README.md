@@ -1,15 +1,15 @@
 # Lab1 · 从 SVG 命令行编辑器到插件框架
 
-**Phase 2 设计初稿 · 2026-12-13**　[项目仓库](https://github.com/Alive354656/SoftwareDevLab1) · [Phase 1 原报告](phase1/README.md) · [Phase 1 实现计划](实现计划.md)
+**Phase 2 迭代报告 · 2026-12-18**　[项目仓库](https://github.com/Alive354656/SoftwareDevLab1) · [Phase 1 原报告](phase1/README.md) · [Phase 1 实现计划](实现计划.md)
 
-本报告关注一个可验证的问题。给编辑器增加一类带标题的图形后，为什么创建、读回、属性修改、撤销和树形显示可以各自扩展？我们将用实际调用关系、接入提交差异和同一组会话的输出检验设计。当前可核实的是 Phase 1，以下 Phase 2 架构、模式选择和测试预期仍待实现验证。
+执行 `set n1 label "开始"` 后，CLI 只改 `box` 的文字。再执行 `undo`，一次就能恢复标题和保存点标记。这个例子把三项责任分开了。属性插件选择部件，内核维护事务和历史，树标签根据已提交的内容计算后缀。下文用真实调用位置、插件接入差异和会话回放检验这种分工。
 
 | 阅读入口 | 内容 |
 |---|---|
 | [组员 2 工作清单](phase2/组员2任务清单.md) | 基线、内核重构顺序、分工和 PR 交接条件 |
 | [架构决策记录](phase2/设计决策.md) | 属性事务、读回、修改标记、注册校验的方案与代价 |
 | [验收计划](phase2/验收计划.md) | 测试边界、装配对比、差异审查、指标和过程提交 |
-| [智能体协作报告](phase2/智能体协作.md) | 六位成员的模块分析、核查记录和共同经验 |
+| [智能体协作报告](phase2/智能体协作.md) | 成员的模块分析、核查记录和共同经验 |
 
 ## 1. VS Code 怎样扩展同一个 SVG 文件的两种视图
 
@@ -73,11 +73,11 @@ Phase 1 将 19 条命令的执行、六种图形的操作、文件读写和终�
 @startuml
 left to right direction
 skinparam componentStyle rectangle
-[app] as App
+[app · Program / EditorSession] as App
 [cli] as CLI
-[command] as Cmd
+[command · CommandRegistry / 具体命令] as Cmd
 [io] as IO
-[model] as Model
+[model · ShapeFactory / 具体图形] as Model
 App --> CLI
 App --> Cmd
 App --> Model
@@ -96,91 +96,115 @@ IO --> Model
 | 新属性语义 | `SetCommand.execute` 调用 `Shape.setAttribute`，随后查询目标自身的 `assignmentText` | 修改子文本时，容器自身可能没有可回显的字段 |
 | 新树标签 | `Document.renderTree` 经 `TreeNode` 交给 `TreeText.align` | 当前行只有标签、详情和子节点，靠解析显示字符串来识别逻辑类型很脆弱 |
 
-### 2.2 Phase 2 的目标结构
+### 2.2 Phase 2 的依赖方向
 
-拟将“选择实现”集中在宿主，将“如何使用能力”留在内核。图中是拟定职责，落地后按实际目录和 import 复核。虚线所示的接口实现关系在此合并为对公开 API 的依赖。
+用户输入 `create box n1 120 100 160 60 "开始"` 时，[CreateCommand.execute](../src/command/CreateCommand.ts) 按名称查询当前会话的图形表。读取同一份 SVG 时，[SvgReader.loadShape](../src/io/SvgReader.ts) 也经由该表选择提供者。原来共享的工厂直接引用六类图形，现在只有[默认装配](../src/app/defaultShapes.ts)列出这六类。新增 `box` 所需的类型、模板与校验留在插件里。
+
+实线表示源码引用（含类型），虚线表示运行时加载。按职责分组，省略组内依赖。`src/app/EditorSession.ts` 属于内核，同目录其余文件负责装配。`src/command/` 和 `src/model/` 都包含内置实现与通用逻辑。
 
 ```plantuml
 @startuml
 left to right direction
 skinparam componentStyle rectangle
-package "宿主" {
-  [启动与代码装配] as Boot
-  [配置解析与模块加载] as Loader
-  [统一激活与清单校验] as Activate
+package "宿主 · src/app" {
+  [Program] as Boot
+  [codePlugins] as A
+  [PluginLoader] as Loader
+  [DefaultRuntime / defaultCommands / defaultShapes] as Defaults
 }
 package "内核" {
-  [会话、注册表与历史] as Kernel
-  [公开领域抽象与四个扩展点] as API
+  [EditorSession / cli / core / command / io / model] as Kernel
+  [公开接口与领域类型 · src/api] as API
 }
-[内置命令与六类图形] as Builtin
-[可选插件] as Plugins
+[19 个内置命令与六类图形] as Builtin
+[可选插件 · plugins] as Plugins
+Boot --> A
+Boot --> Loader
+Boot --> Defaults
 Boot --> Kernel
-Boot --> Builtin
-Boot --> Plugins : 方式 A
-Boot --> Loader : 方式 B
-Boot --> Activate
-Loader --> Activate
-Activate --> API
+A --> Loader : PluginEntry
+Defaults --> Builtin
+Defaults --> Kernel
+Defaults --> API
+Loader --> Defaults : 注册批次
+Loader --> API
+Loader ..> Plugins : 按包入口加载
 Kernel --> API
-Builtin ..> API
-Plugins ..> API
+API --> Kernel : 导出领域基类
+Builtin --> Kernel
+Builtin --> API
+Plugins --> API
 @enduml
 ```
 
-| 模块 | 拟承担的职责 | 依赖边界 |
-|---|---|---|
-| 内核公开接口 | 图形与文档视图、受控编辑、四个扩展点、注册上下文 | 不导入宿主和具体实现 |
-| 内核运行逻辑 | 会话、分发、注册状态、文档一致性、事务、历史与树渲染 | 通过接口调用已登记对象，不枚举插件名 |
-| 内置实现 | 提供原有命令和图形的默认装配能力 | 通过公开接口接入，保留原命令文案与行为 |
-| 可选插件 | 统计、目录查询、复合图形、属性语义、行尾标签 | 只使用公开领域抽象和扩展点，独立测试 |
-| 宿主 | 选择入口、解析配置、创建实例、校验清单、提交或放弃注册 | 代码装配可直接引用实现，通用加载器不硬编码插件 |
+[Program.main](../src/app/Program.ts) 选择代码表或配置文件，[DefaultRuntime](../src/app/DefaultRuntime.ts) 先建立内置能力，所有可选插件处理完毕才封闭注册表并创建会话。`src/api/index.ts` 重新导出 `Shape`、`ContainerShape` 等领域基类，插件只使用这个公开入口。内核通过接口回调插件，不需要导入插件类。内置编辑命令仍可使用内部编辑上下文，公开命令扩展目前仅支持查询。
 
 ### 2.3 扩展点清单
 
-表中位置均为 **Phase 1 的改造入口**，供评审时定位。Phase 2 完成后需替换为真实调用文件与函数、实现类、准确报错和对应测试。下列错误策略是提案，课程指定的原文优先。
+[PluginContext](../src/api/PluginContext.ts) 提供四种登记方法。[RegistrationBatch](../src/core/RegistrationBatch.ts) 检查名称、方法和元数据，拒绝同类重名。下表区分成功登记后的调用错误与 §2.5 的装入错误。
 
-| 扩展点与职责 | 当前定位 | 拟接入实现 | 禁用可选实现时 | 契约被违反时 |
+| 接口与职责 | 调用文件与函数 | 已登记实现 | 禁用可选实现后 | 违反契约时的回显 |
 |---|---|---|---|---|
-| `Command` 提供命令、帮助和参数规则 | `src/app/EditorSession.ts` 的 `executeLine`，`src/command/HelpCommand.ts` 的 `execute` | 19 条原有命令、独立的 `stats` 与 `dir` | 保留内置帮助，未注册命令报 `error: unknown command: <name>` | 重名拒绝当前插件，参数错误按命令用法报错 |
-| `ShapeProvider` 创建和读回图形 | `src/command/CreateCommand.ts` 的 `execute`，`src/io/SvgReader.ts` 的 `loadShape` | rect、circle、ellipse、line、text、g 和可选 box | 六类照常工作，未知类型创建报错，未识别的复合分组按 g 读回 | 重复 id 拒绝，已识别但结构损坏的复合图形拟拒绝整次读入 |
-| `AttributeHandler` 定义具体属性的修改 | `src/command/SetCommand.ts` 的 `execute` | box 的 fill、label | 未命中沿用白名单，未知属性报 `error: unknown attribute: <attr>` | 多重命中拟拒绝，执行异常整体恢复并报告错误 |
-| `TreeDecorator` 为树行附加标签 | `src/model/Document.ts` 的 `renderTree`，`src/model/TreeText.ts` 的 `align` | modified-star、(box) | 原树文本逐字节不变 | 重名拒绝，非法返回值拟报出装饰器名并终止本次显示，不改变文档 |
+| [Command](../src/api/Command.ts) · 参数校验、执行与帮助 | [EditorSession.executeLine / query](../src/app/EditorSession.ts) 经 [CommandRegistry.resolve](../src/command/CommandRegistry.ts) 找到定义，调用 `create`、`assertUsage` 和 `execute`。[HelpCommand.execute](../src/command/HelpCommand.ts) 读取同一表的 `help` | [19 个内置命令](../src/app/defaultCommands.ts)、[StatsCommand](../plugins/stats/StatsCommand.ts)、[DirCommand](../plugins/dir/DirCommand.ts) | 帮助移除对应行，执行返回 `error: unknown command: <name>` | 参数错误如 `error: usage: stats`。查询未返回字符串则 `error: command failed: <name> (expected text)` |
+| [ShapeProvider](../src/api/ShapeProvider.ts) · 创建、读回和部件约束 | [ShapeFactory.create / createFromElement](../src/model/ShapeFactory.ts) 分别调用 `create` 和 `fromElement`。[SvgReader.loadShape](../src/io/SvgReader.ts) 在子节点齐备后调用 `validateChildren` | [Rect、Circle、Ellipse、Line、Text、Group](../src/app/defaultShapes.ts) 与 [Box](../plugins/box/Box.ts) 的静态方法 | `error: unknown shape type: box (is the plugin loaded?)`。已有文件按普通 `g` 读取，再保存会丢失类型标记 | 身份不符报 `error: shape provider failed: <type> (inconsistent shape identity)`。缺标题如 `error: invalid box#n1: expected text#n1-label`，拒绝全文件 |
+| [AttributeHandler](../src/api/AttributeHandler.ts) · 匹配属性并修改目标子树 | [SetCommand.change](../src/command/SetCommand.ts) 调用 [AttributeDispatcher.apply](../src/core/AttributeDispatcher.ts)，收集 `handles` 命中后执行一次 `apply` | [BoxAttributes](../plugins/box-attributes/BoxAttributes.ts) 登记为 `box-attributes`，处理 `fill`、`label` | 零命中沿用原白名单，未知属性报 `error: unknown attribute: <attr>` | 多重命中报 `error: conflicting attribute handlers: <names>`。执行失败回滚并报 `error: attribute handler failed: <name> (<reason>)` |
+| [TreeDecorator](../src/api/TreeDecorator.ts) · 每行后缀与保存点通知 | [TreeCommand.execute](../src/command/TreeCommand.ts) 调用 [TreeDecorations.render / suffix](../src/core/TreeDecorations.ts)，[TreeText.align](../src/model/TreeText.ts) 对齐后回调。`EditorSession.notify` 经 `TreeDecorations.notify` 发布基准或变化 | [BoxTagPlugin](../plugins/box-tag/BoxTagPlugin.ts) 登记 `box-tag`，返回 `(box)`。[ModifiedStarDecorator](../plugins/modified-star/ModifiedStarDecorator.ts) 登记 `modified-star`，返回 `*` | 可逐个关闭。全部关闭直接运行 `Document.renderTree`，保留原空格与换行 | 换行或首尾空白报 `error: tree decorator failed: <name> (invalid label)`，结束本次显示。提交后的观察者失败单独报告，其余观察者继续 |
 
-### 2.4 设计模式是否真正解决问题
+### 2.4 设计取舍与验证
 
-**Command 与快照。** 假设 `set n1 label "开始"` 改变内部文字，紧接着另一个校验失败。仅让命令不入栈，已写入的文字仍可能留在文档里。拟把修改和结果校验包在同一事务中，成功才记一笔历史，失败恢复原值。用带有旧 redo 的反例检验是否真的回滚。快照的代价随涉及的子树增大。
+**命令与历史。** `undo → stats → dir → redo` 最后仍能重做。查询只获得进程工作目录和冻结的文档快照，`stats` 从画布子节点开始先序遍历，容器单计，叶子按类型首次出现顺序累加。代价是已有文档时连 `dir` 也要建立整树视图。[查询测试](../test/plugins/dir-session.test.ts) 同时检查读取成功、失败和旧重做机会。
 
-**Composite 与封装。** `box` 既能像普通容器一样移动，又必须保留必要部件。若命令逐个判断类型，新增复合图形就需要重复修改各命令。拟在容器的公开操作中表达结构限制，统一覆盖删除、移出、重新编组和解散。实际效果由 [组员 4](phase2/成员/组员4.md) 的嵌套、错误读入和结构保护用例验证。
+**属性与快照。** `set n1 label "开始"` 按派生 id 定位 `n1-label`，经受控写口改 `text`。若先写后报错，仅阻止入栈会留下部分修改。[FieldCommand.execute / rollback](../src/command/FieldCommand.ts) 保存目标子树前后字段，成功才记录一次，撤销、重做直接恢复快照，避免再次执行插件。开销随子树增大，无法撤销外部副作用。多重命中在写入前拒绝，避免注册顺序暗中决定语义。[ADR-01](phase2/设计决策.md#adr-01一次属性修改的边界) · [部分写入故障](../test/box/attributes.test.ts)
 
-**Adapter 与目录访问。** `dir` 是客户端，目录读取接口是目标接口，Node 文件系统是被适配者，适配器负责转换目录项和失败信息。命令处理排序与输出。通过同一个接口替换为内存数据可测排序和异常，但仍需真实临时目录确认当前路径、隐藏项和符号链接行为。实际类名、策略与结果见 [组员 3](phase2/成员/组员3.md)。
+**组合与结构。** `delete n1-label` 会破坏复合图形。[ContainerShape](../src/model/ContainerShape.ts) 统一保护必需子节点，`Box` 声明直接子节点 `<id>-rect` 和 `<id>-label`。移动与嵌套复用递归逻辑，删除或移出部件返回 `error: protected child: <id>`。创建时校验离线子树，读取时只接受文件中的实际部件，避免模板补件掩盖损坏。重复 id、缺件或类型不符时保留原文档。[ADR-02](phase2/设计决策.md#adr-02复合图形怎样读回) · [往返与降级测试](../test/box/box.test.ts)
 
-**装饰与开闭原则。** 标签按顺序为已对齐的树行附加信息。若实现为提供标签的对象序列，它与逐层包裹同接口对象的经典 Decorator 有结构差异。评价扩展性要看第二个标签接入时渲染器和既有插件的差异，也要测禁用标签后每个空格是否保留。
+**目录适配器。** 执行 `dir` 前无需 `init`，命令始终读取进程工作目录。[DirCommand](../plugins/dir/DirCommand.ts) 是客户端，依赖目标接口 [DirectoryReader.read](../plugins/dir/DirectoryReader.ts)。[NodeDirectoryReader](../plugins/dir/NodeDirectoryReader.ts) 是对象适配器，将被适配的 Node `readdirSync` 返回的 `Dirent` 转为名称和目录标识。命令保留隐藏项，目录在前，组内按原名升序，只列直接子项。符号链接和其他特殊项显示为 `[FILE]`，不跟随目标。空目录显示 `(empty directory)`，失败报 `error: cannot read directory: <path>`。替身可控制输入排列和异常，真实临时目录另验证链接与隐藏项。[两类测试](../test/plugins/dir-unit.test.ts)
+
+**树行装饰与开闭原则。** `tree n1` 可以显示 `g#n1 (box) *`。宿主按注册顺序组合后缀，两个提供者各自接收同一行上下文，未逐层包装同接口对象。星号实例持有最近成功初始化、读入或保存时的基准，按 SVG 精度比较数值，新建即标记，变化传播到祖先和画布，撤销回基准即清除。内容比较需要保留快照并重新遍历。两个标签的接入均未修改渲染器，关闭一个不影响另一个。[ADR-03](phase2/设计决策.md#adr-03怎样判断和排列树标签) · [状态机](../test/plugins/modified-star.test.ts) · [双标签组合](../test/integration.test.ts)
 
 ### 2.5 两种装配与注册失败
 
-方式 A 由顶层装配代码显式选择插件实例。方式 B 由 `--config plugins.config.json` 指定配置文件。示意配置中的路径仅用于说明格式，尚无可运行插件。
+在完整克隆的仓库根使用 Node.js 24 和 `npm ci`。以下命令每次启动一个独立会话，发送 EOF 退出。
+
+| 入口 | 运行命令 | 决定插件集合的位置 |
+|---|---|---|
+| A 代码装配 | `npm run cli` | [codePlugins.ts](../src/app/codePlugins.ts) 显式写包和顺序，修改此文件增减插件 |
+| B 配置装配 | `npm run cli -- --config plugins.config.json` | [plugins.config.json](../plugins.config.json) 选择已安装的包，无需修改运行源码 |
+| 原有能力 | `npm run cli -- --no-plugins` 或 `npm run cli -- --config test/fixtures/empty-plugins.json` | 两者均仅启用 19 条命令和六种图形 |
+
+在仓库根另存以下 JSON，启动 B 时将 `--config` 后的路径换成该文件。`dir` 可用，`stats` 不出现在帮助中。
 
 ```json
 {
   "plugins": [
-    { "module": "./plugins/tree-star" },
-    { "module": "@svgframe/plugin-shape-box", "enabled": false }
+    { "module": "./plugins/dir", "options": {} },
+    { "module": "./plugins/stats", "enabled": false }
   ]
 }
 ```
 
-`plugins` 按数组顺序处理。相对路径以配置文件目录为准，包名交给运行环境解析。`enabled: false` 完全跳过，`options` 拟作为激活参数传递。插件包通过 `package.json` 的 `contributes` 声明 `shapes`、`commands`、`decorators`、`attributes` 四类名称列表，缺省为空。
+`plugins` 为有序数组。`module` 是非空路径或包名，B 的相对路径从配置目录起算，A 的相对路径从装配模块起算，包名按 Node 解析条件定位。`enabled: false` 跳过整项，`options` 原样作为 `activate(context, options)` 的第二个参数，缺省为 `undefined`。各包通过 `package.json` 指定 `name`、`main` 和 `contributes`。例如 [box-tag 清单](../plugins/box-tag/package.json) 声明 `{"decorators":["box-tag"]}`。`commands`、`shapes`、`attributes`、`decorators` 均为名称数组，缺省按空处理。
 
-两种方式共用暂存、清单对比和提交逻辑，失败只撤销当前插件的注册。与编辑失败恢复文档的事务分开。加载器错误处理和两种方式的一致性由 [组员 5](phase2/成员/组员5.md) 验证。
+[PluginLoader.configure / load](../src/app/PluginLoader.ts) 在 B 先检查整份配置，两种入口随后共用逐包解析、构造默认导出类、等待激活、比对清单和提交的流程。`names()` 封闭暂存区，只有各类注册名集合一致且无冲突才 `commit()`。出错时丢弃本批，保留已成功插件并继续下一项。代价是提交需复制注册表，插件自身的外部副作用无法回滚。[ADR-04](phase2/设计决策.md#adr-04一个插件何时对系统可见) · [加载器测试](../test/loader.test.ts)
 
-### 2.6 决策与效果的核验
+| 故障 | 实际输出格式 |
+|---|---|
+| 找不到顶层入口 | `error: plugin not found: <module>` |
+| 缺少默认导出 | `error: plugin has no default export: <module>` |
+| 清单不符 | `error: plugin manifest mismatch: <name> (declared: …, registered: …)` |
+| 求值、依赖、构造或激活失败 | `error: plugin failed to activate: <name> (<reason>)` |
+| 同类注册重名 | `error: duplicate registration: <category>/<name>` |
+| 配置语法或结构无效 | `error: invalid plugin config`，整份配置放弃，保留内置能力 |
 
-[四项 ADR 提案](phase2/设计决策.md) 分别讨论属性事务、复合图形降级、修改标记与祖先传播、注册校验时机。最终评价将结合三个互补证据。
+### 2.6 从接入差异到交付验证
 
-1. 原会话对照 `final`，排除重构改变外部行为。
-2. 用插件接入提交相对其父提交的差异检查修改范围，并复核依赖方向。
-3. 从 Git 历史生成 `docs/metrics/`，比较内核、装配处、插件的代码规模与圈复杂度，说明复杂度实际由谁承担。当前尚无 Phase 2 测量结果。
+**插件接入。** [八次接入差异](../docs/metrics/assembly.json)中，逐一排除且仅排除新包后，A 只修改 `src/app/codePlugins.ts`，B 只修改 `plugins.config.json`。内核、既有插件、通用加载器和依赖元数据均无变化。演示版 A 曾直接导入类文件。若插件包改了 `main`，旧类仍存在，A 会静默使用旧实现。集成版改为按包解析，两个入口都能跟随新 `main`，也都会对缺失默认导出报错并继续加载后续插件。[入口反例](../test/integration.test.ts) · [父提交、后续修正与过程节点](phase2/验收计划.md#4-如何证明新增插件没有改动内核)
+
+**实测边界。** 组员 2 在 `012bec1` 的干净副本通过 150 项 CLI 测试，其中 14 项集成测试另以严格拒绝模式复跑。`npm run replay` 在相同工作目录重建初态，四组纯内置会话的输出和两份 SVG 与 `final` 逐字节一致。启用六个包后，两种装配的复合图形会话和新增命令会话输出一致，另核对保存文件与固定目录列表。[回放方法](phase2/验收计划.md#3-会话回放的安排)
+
+兼容性有一个已知边界。在 `init` 后执行 `create rect "" 0 0 1 1`，`final` 接受空 id，集成版关闭全部插件仍返回 `error: shape id must not be blank`。旧行为会使重开时补出的 id 与派生部件失配，因此保留拒绝规则。读取外部 SVG 时仍为无名图形补 id。四组基准结果只适用于所测输入。
+
+**复杂度去了哪里。** [按三类汇总的指标与文件职责](../docs/metrics/README.md)由脚本从 Git 历史生成。内核增加注册事务、视图和失败恢复，装配处承担模块解析和错误隔离。部分具体命令的分支减少，但内核和装配的增量更大。开闭原则的实际收益体现在后续接入无需再改内核，整体圈复杂度仍然上升。静态指标不能说明运行速度或缺陷率。VS Code 单列，未并入 CLI。
 
 ## 3. dsh 插件的需求与演示
 
@@ -188,8 +212,6 @@ Plugins ..> API
 
 ## 4. 与智能体协作的经验
 
-整理资料时，智能体检查了源码对文档的引用，确认 `test/session.test.ts` 会直接读取 `doc/实现计划.md` 第 9.3 节。因而保留原文件，单独归档旧报告。这个检查也影响回归设计。若帮助文本和期望输出都从同一个新注册表生成，漏注册命令可能同时从两边消失。
+一次评审中，智能体先比较 `undo` 与 `redo` 栈深。注入第二次摘取异常后，两个数字都没变，首个对象却已脱离原父节点。组员 2 随后在[回归测试](../test/contracts/composite.test.ts)中比较原对象、顺序、SVG、通知和实际重做结果。类似地，组员 5 让两种装配都多生成一个目录项，两份输出仍完全一致。现在[回放脚本](../scripts/replay.mjs)还要逐次核对两次 `dir` 的完整列表。
 
-搭建 CI 时，组员 2 的智能体在临时副本新增一个子目录测试，原命令成功退出却漏掉了全部 64 项旧测试。修正路径模式后，新旧用例共 65 项一起通过。实际提交未包含临时测试，[远端检查](https://github.com/Alive354656/SoftwareDevLab1/actions/runs/49061009287) 通过了原有 64 项。插件测试分目录后，评审要核查实际执行的用例。
-
-[共享协作报告](phase2/智能体协作.md) 汇集六名成员的案例。后续按建议依据、核查方式、取舍和实际影响提炼代表性记录，注明谁执行了验证以及证据在哪里。Phase 1 已有修订保留在历史报告中。
+这两例给出了相同的检查方法。先找出能够让原断言通过的错误实现，再引入独立的预期结果。[共享协作报告](phase2/智能体协作.md)还列出宿主注册、浮点精度、部件寻址和各成员的复核证据。
