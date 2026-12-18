@@ -219,8 +219,31 @@ function statsFixture(t: TestContext) {
     assert.equal(result.stderr, "");
     return result.stdout;
   }
-  return { dir, main, source, cli };
+  return { cwd, dir, main, source, cli };
 }
+
+it("typechecks the constructor exported by the package main in code assembly", t => {
+  const f = statsFixture(t);
+  cpSync("tsconfig.json", path.join(f.cwd, "tsconfig.json"));
+  const manifest = path.join(f.dir, "package.json");
+  const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+  // 保留原类，只有通过包入口检查才会发现新构造器需要参数。
+  writeFileSync(path.join(f.dir, "Alternate.ts"), `
+    import StatsPlugin from "./StatsPlugin";
+    export default class Alternate extends StatsPlugin {
+      constructor(public required: string) { super(); }
+    }
+  `);
+  writeFileSync(manifest, JSON.stringify({ ...pkg, main: "./Alternate.ts" }));
+  const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
+  const result = spawnSync(process.execPath, [tsc, "--noEmit", "--pretty", "false", "--noErrorTruncation"], {
+    cwd: f.cwd, encoding: "utf8", timeout: 30000,
+  });
+  if (result.error) throw result.error;
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /codePlugins\.ts.*error TS/);
+  assert.match(result.stdout, /new \(required: string\) => Alternate/);
+});
 
 it("both CLI entries reject a missing default export but still activate box", t => {
   const f = statsFixture(t);

@@ -123,6 +123,8 @@ Boot --> Loader
 Boot --> Defaults
 Boot --> Kernel
 A --> Loader : PluginEntry
+A --> Plugins : 编译期入口类型
+A --> API : Plugin
 Defaults --> Builtin
 Defaults --> Kernel
 Defaults --> API
@@ -200,7 +202,9 @@ Plugins --> API
 
 **插件接入。** [八次接入差异](../docs/metrics/assembly.json)中，逐一排除且仅排除新包后，A 只修改 `src/app/codePlugins.ts`，B 只修改 `plugins.config.json`。内核、既有插件、通用加载器和依赖元数据均无变化。演示版 A 曾直接导入类文件。若插件包改了 `main`，旧类仍存在，A 会静默使用旧实现。集成版改为按包解析，两个入口都能跟随新 `main`，也都会对缺失默认导出报错并继续加载后续插件。[入口反例](../test/integration.test.ts) · [父提交、后续修正与过程节点](phase2/验收计划.md#4-如何证明新增插件没有改动内核)
 
-**实测边界。** 组员 2 在 `012bec1` 的干净副本通过 150 项 CLI 测试，其中 14 项集成测试另以严格拒绝模式复跑。`npm run replay` 在相同工作目录重建初态，四组纯内置会话的输出和两份 SVG 与 `final` 逐字节一致。启用六个包后，两种装配的复合图形会话和新增命令会话输出一致，另核对保存文件与固定目录列表。[回放方法](phase2/验收计划.md#3-会话回放的安排)
+**代码装配的类型检查。** 方式 A 在同一个 `codePlugins.ts` 内维护 `CodePath` 和运行顺序。`typeof import` 让 TypeScript 检查包入口是否默认导出可无参构造的 `Plugin`，编译后不会提前执行插件代码。增加插件需同时更新类型表和装配数组。集成测试将 `stats` 的 `main` 改指需要参数的新类，确认类型检查失败。方式 B 从配置读取路径，继续在运行时检查，任意外部包的实际行为仍需通过激活与清单比对验证。
+
+**实测边界。** 组员 2 在 `012bec1` 的干净副本通过 150 项 CLI 测试。加入包入口类型回归后，151 项通过，其中 15 项集成测试另以严格拒绝模式复跑。`npm run replay` 在相同工作目录重建初态，四组纯内置会话的输出和两份 SVG 与 `final` 逐字节一致。启用六个包后，两种装配的复合图形会话和新增命令会话输出一致，另核对保存文件与固定目录列表。[回放方法](phase2/验收计划.md#3-会话回放的安排)
 
 兼容性有一个已知边界。在 `init` 后执行 `create rect "" 0 0 1 1`，`final` 接受空 id，集成版关闭全部插件仍返回 `error: shape id must not be blank`。旧行为会使重开时补出的 id 与派生部件失配，因此保留拒绝规则。读取外部 SVG 时仍为无名图形补 id。四组基准结果只适用于所测输入。
 
