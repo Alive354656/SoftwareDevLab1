@@ -5,7 +5,7 @@
     "assembly": 65,
     "builtin": -39,
     "optional": 88,
-    "vscode": 0,
+    "vscode": 23,
     "cli": 350
   },
   "base": {
@@ -316,7 +316,7 @@
     ]
   },
   "target": {
-    "commit": "46f69c42791639230555f232faf180d8b41ab230",
+    "commit": "2e498bf946a446113e54e968ca0d6492b105582a",
     "totals": {
       "optional": {
         "lines": 257,
@@ -327,12 +327,16 @@
         "cc": 572
       },
       "assembly": {
-        "lines": 255,
+        "lines": 266,
         "cc": 66
       },
       "builtin": {
         "lines": 1589,
         "cc": 372
+      },
+      "vscode": {
+        "lines": 124,
+        "cc": 23
       }
     },
     "files": [
@@ -495,7 +499,7 @@
       {
         "path": "src/app/codePlugins.ts",
         "group": "assembly",
-        "lines": 12,
+        "lines": 23,
         "cc": 1
       },
       {
@@ -827,6 +831,30 @@
         "group": "kernel",
         "lines": 12,
         "cc": 2
+      },
+      {
+        "path": "vscode-extension/src/SvgDecorationProvider.ts",
+        "group": "vscode",
+        "lines": 30,
+        "cc": 9
+      },
+      {
+        "path": "vscode-extension/src/SvgOutlineParser.ts",
+        "group": "vscode",
+        "lines": 47,
+        "cc": 6
+      },
+      {
+        "path": "vscode-extension/src/SvgOutlineProvider.ts",
+        "group": "vscode",
+        "lines": 36,
+        "cc": 7
+      },
+      {
+        "path": "vscode-extension/src/extension.ts",
+        "group": "vscode",
+        "lines": 11,
+        "cc": 1
       }
     ]
   }
