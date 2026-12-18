@@ -316,7 +316,7 @@
     ]
   },
   "target": {
-    "commit": "012bec1b0e7d8e1a37d4518f75d05539b7156132",
+    "commit": "2e498bf946a446113e54e968ca0d6492b105582a",
     "totals": {
       "optional": {
         "lines": 257,
@@ -327,7 +327,7 @@
         "cc": 572
       },
       "assembly": {
-        "lines": 255,
+        "lines": 266,
         "cc": 66
       },
       "builtin": {
@@ -499,7 +499,7 @@
       {
         "path": "src/app/codePlugins.ts",
         "group": "assembly",
-        "lines": 12,
+        "lines": 23,
         "cc": 1
       },
       {
