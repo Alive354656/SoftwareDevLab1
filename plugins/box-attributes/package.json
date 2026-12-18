@@ -1,0 +1,7 @@
+{
+  "name": "@svgframe/plugin-box-attributes",
+  "private": true,
+  "type": "module",
+  "main": "./BoxAttributesPlugin.ts",
+  "contributes": { "attributes": ["box-attributes"] }
+}

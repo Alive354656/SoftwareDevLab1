@@ -1,0 +1,35 @@
+{
+  "name": "lab-svg-tools",
+  "displayName": "SVG Explorer & Outline",
+  "description": "Show SVG file badges in Explorer and navigate SVG elements in the native Outline.",
+  "version": "0.1.0",
+  "publisher": "fudan-lab",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:xml"
+  ],
+  "main": "./dist/src/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test dist/test/parseOutline.test.js dist/test/crossProject.test.js",
+    "vscode:prepublish": "npm run compile",
+    "test:host": "npm run compile && node test/runHost.cjs",
+    "test:cross": "npm run compile && node test/runHost.cjs --cross"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "2.5.2",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "saxes": "6.0.0"
+  }
+}

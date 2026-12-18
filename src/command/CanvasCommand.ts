@@ -26,6 +26,7 @@ export class CanvasCommand extends Command {
       message: `canvas resized to ${NumberText.format(width)}x${NumberText.format(height)}`,
       warnings: [],
       effect: "lock",
+      event: "change",
     };
   }
 

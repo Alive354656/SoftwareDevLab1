@@ -1,7 +1,5 @@
 import { Document, type StructureSnapshot } from "../model/Document";
-import type { Group } from "../model/Group";
-import type { Shape } from "../model/Shape";
-import { ShapeFactory } from "../model/ShapeFactory";
+import type { ContainerShape } from "../model/ContainerShape";
 import { Command, type CommandResult } from "./Command";
 import { CommandError } from "./CommandError";
 import { requireDocument, type EditorContext } from "./EditorContext";
@@ -9,13 +7,12 @@ import { requireDocument, type EditorContext } from "./EditorContext";
 const GENERIC_USAGE = "usage: create <type> <id> [params...] [in <containerId>]";
 
 export class CreateCommand extends Command {
-  private readonly factory = new ShapeFactory();
   private executed = false;
   private document: Document | null = null;
   private before: StructureSnapshot | null = null;
   private after: StructureSnapshot | null = null;
-  private shape: Shape | null = null;
   private forward = "";
+  private backward = "";
 
   override execute(ctx: EditorContext): CommandResult {
     const document = requireDocument(ctx);
@@ -27,39 +24,41 @@ export class CreateCommand extends Command {
       throw new CommandError(GENERIC_USAGE);
     }
     const type = this.args[0] ?? "";
-    if (!this.factory.supports(type)) {
+    if (!ctx.shapes.supports(type)) {
       throw new CommandError(`unknown shape type: ${type} (is the plugin loaded?)`);
     }
     if (this.args.length < 2) {
-      throw new CommandError(this.factory.usage(type));
+      throw new CommandError(ctx.shapes.usage(type));
     }
     const id = this.args[1] ?? "";
     const { params, containerId } = this.splitParams(this.args.slice(2));
-    const shape = this.factory.create(type, id, params);
+    const shape = ctx.shapes.create(type, id, params);
     if (document.find(id) !== undefined) {
       throw new CommandError(`id already exists: ${id}`);
     }
     const { parent, index, createdIn } = this.resolveParent(document, containerId);
-    const before = document.captureStructure();
-    document.insert(parent, shape, index);
+    const forward = ctx.shapes.creationMessage(shape) + createdIn;
+    const backward = `${shape.label()} removed`;
+    const { before, after } = document.editStructure(() => {
+      document.insert(parent, shape, index);
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
-    this.shape = shape;
-    this.forward = `${shape.label()} created${createdIn}`;
+    this.after = after;
+    this.forward = forward;
+    this.backward = backward;
     this.executed = true;
     return { message: this.forward, warnings: [], effect: "record" };
   }
 
   override undo(): string {
-    const shape = this.shape;
     const document = this.document;
     const before = this.before;
-    if (!this.executed || shape === null || document === null || before === null) {
+    if (!this.executed || document === null || before === null) {
       throw new Error("create was not executed");
     }
     document.restoreStructure(before);
-    return `${shape.label()} removed`;
+    return this.backward;
   }
 
   private splitParams(params: readonly string[]): {
@@ -78,7 +77,7 @@ export class CreateCommand extends Command {
   private resolveParent(
     document: Document,
     containerId: string | null,
-  ): { parent: Document | Group; index: number; createdIn: string } {
+  ): { parent: Document | ContainerShape; index: number; createdIn: string } {
     if (containerId === null) {
       return { parent: document, index: document.rootCount(), createdIn: "" };
     }

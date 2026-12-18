@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+title SVG 扩展的模块依赖
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 21
+skinparam titleFontColor #153450
+skinparam shadowing false
+skinparam roundcorner 16
+skinparam componentStyle rectangle
+skinparam componentBorderColor #5883AC
+skinparam componentBackgroundColor #E9F3FF
+skinparam arrowColor #456580
+skinparam arrowFontColor #385671
+skinparam arrowFontSize 14
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam padding 9
+skinparam defaultTextAlignment center
+
+component "**extension.ts**\n激活扩展并注册两个提供器" as Entry
+component "**SvgDecorationProvider**\n文件筛选与标记刷新" as Badge
+component "**SvgOutlineProvider**\n元素树转换与源码定位" as Outline
+component "**SvgOutlineParser**\n解析 XML 并记录源码偏移" as Parser #E0F5EC;line:39826B
+component "**vscode**\n注册接口 · 文件信息 · 文档符号" as API #FFF3DB;line:BA8734
+component "**saxes**\nXML 标签事件" as Library #FFF3DB;line:BA8734
+
+Entry --> Badge : 创建
+Entry --> Outline : 创建
+Entry ..> API : 注册
+Badge ..> API : 查询文件类型
+Outline ..> API : 创建符号和范围
+Outline --> Parser : 解析当前文本
+Parser ..> Library : 订阅事件
+@enduml

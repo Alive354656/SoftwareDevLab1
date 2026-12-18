@@ -12,7 +12,7 @@ export class TreeCommand extends Command {
   override execute(ctx: EditorContext): CommandResult {
     const document = requireDocument(ctx);
     const id = this.args[0];
-    const message = id === undefined ? document.renderTree() : document.renderTree(id);
+    const message = ctx.tree.render(document, id);
     return { message, warnings: [], effect: "none" };
   }
 }

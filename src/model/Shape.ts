@@ -1,12 +1,14 @@
+import { sharedInstanceCheck } from "../api/sharedInstanceCheck";
 import type { Document } from "./Document";
 import { ElementData } from "./ElementData";
-import type { Group } from "./Group";
+import type { ContainerShape } from "./ContainerShape";
 import { ModelError } from "./ModelError";
 import { NumberText } from "./NumberText";
 import { TreeNode } from "./TreeNode";
 import { XmlText } from "./XmlText";
 
 export interface FieldSnapshot {
+  readonly [name: string]: string | number | undefined;
   readonly kind: string;
   readonly fill: string | undefined;
   readonly stroke: string | undefined;
@@ -19,16 +21,25 @@ export interface FieldRecord {
 }
 
 export abstract class Shape {
-  private parentNode: Document | Group | null = null;
+  static readonly [Symbol.hasInstance] = sharedInstanceCheck(Shape, "Shape");
+
+  private parentNode: Document | ContainerShape | null = null;
   protected fillValue: string | undefined;
   protected strokeValue: string | undefined;
   protected strokeWidthValue: number | undefined;
 
-  constructor(readonly id: string) {}
+  constructor(readonly id: string) {
+    // 外部 SVG 的缺名在读入时补齐。进入模型后，部件派生依赖稳定的 id。
+    if (typeof id !== "string" || !id.trim()) throw new ModelError("shape id must not be blank");
+  }
 
   abstract get typeName(): string;
 
-  get parent(): Document | Group | null {
+  get svgTag(): string {
+    return this.typeName;
+  }
+
+  get parent(): Document | ContainerShape | null {
     return this.parentNode;
   }
 
@@ -99,14 +110,14 @@ export abstract class Shape {
     return records;
   }
 
-  asContainer(): Group | null {
+  asContainer(): ContainerShape | null {
     return null;
   }
 
   // 沿父指针向上找。Document 不是 Shape，走到画布就停；自己不算自己的子孙。
   encloses(descendant: Shape): boolean {
     const self: Shape = this;
-    let owner: Document | Group | null = descendant.parent;
+    let owner: Document | ContainerShape | null = descendant.parent;
     while (owner instanceof Shape) {
       if (owner === self) {
         return true;
@@ -118,6 +129,17 @@ export abstract class Shape {
 
   abstract captureFields(): FieldSnapshot;
 
+  /** 命令历史和观察者共用值副本，禁止提供者在恢复过程中改写旧记录。 */
+  snapshotFields(): FieldSnapshot {
+    try {
+      return Object.freeze({ ...this.captureFields() });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new ModelError(`cannot capture fields: ${this.id} (${reason})`);
+    }
+  }
+
+  /** 只恢复自身字段，必须能读回本对象曾经提供的每份快照。 */
   abstract restoreFields(snapshot: FieldSnapshot): void;
 
   abstract writeSvg(indent: string): string;
@@ -126,12 +148,16 @@ export abstract class Shape {
     return `${this.typeName}#${this.id}`;
   }
 
+  describeCreation(): string {
+    return `${this.label()} created`;
+  }
+
   toTreeNode(): TreeNode {
     const children: TreeNode[] = [];
     this.forEachChild(child => {
       children.push(child.toTreeNode());
     });
-    return new TreeNode(this.label(), this.treeDetail(), children);
+    return new TreeNode(`${this.svgTag}#${this.id}`, this.treeDetail(), children, this.id);
   }
 
   renderShow(): string {
@@ -146,7 +172,7 @@ export abstract class Shape {
     return lines.join("\n");
   }
 
-  assignParent(parent: Document | Group): void {
+  assignParent(parent: Document | ContainerShape): void {
     this.parentNode = parent;
   }
 
@@ -156,7 +182,7 @@ export abstract class Shape {
 
   forEachChild(_visit: (child: Shape) => void): void {}
 
-  collectGroups(_groups: Group[]): void {}
+  collectGroups(_groups: ContainerShape[]): void {}
 
   protected abstract applyScale(factor: number): void;
 
@@ -240,7 +266,7 @@ export abstract class Shape {
   }
 
   private collectFieldRecords(records: FieldRecord[]): void {
-    records.push({ shape: this, fields: this.captureFields() });
+    records.push({ shape: this, fields: this.snapshotFields() });
     this.forEachChild(child => child.collectFieldRecords(records));
   }
 
@@ -285,11 +311,5 @@ export abstract class Shape {
       attributes.push(`stroke-width="${NumberText.format(this.strokeWidthValue)}"`);
     }
     return attributes;
-  }
-}
-
-export function restoreFieldRecords(records: readonly FieldRecord[]): void {
-  for (const record of records) {
-    record.shape.restoreFields(record.fields);
   }
 }

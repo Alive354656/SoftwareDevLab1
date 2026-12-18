@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+title 第二部分  /  框架先装配，再按接口调用
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 20
+skinparam titleFontColor #153450
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam componentStyle rectangle
+skinparam componentBorderColor #5883AC
+skinparam componentBackgroundColor #E9F3FF
+skinparam arrowColor #456580
+skinparam arrowFontColor #385671
+skinparam arrowFontSize 14
+skinparam defaultTextAlignment center
+skinparam nodesep 28
+skinparam ranksep 32
+skinparam padding 7
+
+component "**装配入口 Program**\n代码列表或配置文件" as Program
+component "**DefaultRuntime**\n内置命令与图形" as Builtin
+component "**PluginLoader**\n逐个激活，校验声明" as Loader
+component "**插件 activate**\n通过 PluginContext 暂存登记" as Entry #E0F5EC;line:39826B
+component "**ExtensionRegistry**\n保存已生效的登记" as Registry #FFF3DB;line:BA8734
+component "**EditorSession**\n维护文档及历史，按需分发" as Session
+component "**Command**\n命令选择\nstats · dir" as Cmd #E0F5EC;line:39826B
+component "**ShapeProvider**\n图形创建与读回\nbox" as Shape #E0F5EC;line:39826B
+component "**AttributeHandler**\n属性写入\nfill · label" as Attr #E0F5EC;line:39826B
+component "**TreeDecorator**\n行尾附加信息\n(box) 与星号" as Row #E0F5EC;line:39826B
+
+Program --> Builtin : 建立默认能力
+Program --> Loader : 选择插件
+Builtin --> Registry : 初始化
+Loader --> Entry : 激活
+Entry ..> Loader : 返回后校验
+Loader --> Registry : 整批通过才发布
+Registry --> Session : 创建会话时传入已登记能力
+Session --> Cmd : 解析命令
+Session --> Shape : 经图形工厂
+Session --> Attr : 经属性分发器
+Session --> Row : 经树标签服务
+@enduml

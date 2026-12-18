@@ -1,5 +1,5 @@
 import { Document, type StructureSnapshot } from "../model/Document";
-import { Group } from "../model/Group";
+import type { ContainerShape } from "../model/ContainerShape";
 import { Command, type CommandResult } from "./Command";
 import { CommandError } from "./CommandError";
 import { requireDocument, type EditorContext } from "./EditorContext";
@@ -9,7 +9,7 @@ export class GroupCommand extends Command {
   private document: Document | null = null;
   private before: StructureSnapshot | null = null;
   private after: StructureSnapshot | null = null;
-  private shape: Group | null = null;
+  private shape: ContainerShape | null = null;
   private forward = "";
   private backward = "";
 
@@ -56,21 +56,30 @@ export class GroupCommand extends Command {
       throw new Error("shape is not in the document");
     }
     const index = document.indexInParent(anchor);
-    const shape = new Group(newId);
-    const before = document.captureStructure();
     for (const member of ordered) {
-      document.detach(member);
+      document.assertCanDetach(member);
     }
-    document.insert(parent, shape, index);
-    for (const [childIndex, member] of ordered.entries()) {
-      document.insert(shape, member, childIndex);
+    const shape = ctx.shapes.create("g", newId, []).asContainer();
+    if (!shape) {
+      throw new CommandError("invalid group provider");
     }
+    const forward = `${shape.label()} created with ${ordered.length} children`;
+    const backward = `${shape.label()} removed`;
+    const { before, after } = document.editStructure(() => {
+      for (const member of ordered) {
+        document.detach(member);
+      }
+      document.insert(parent, shape, index);
+      for (const [childIndex, member] of ordered.entries()) {
+        document.insert(shape, member, childIndex);
+      }
+    });
     this.document = document;
     this.before = before;
-    this.after = document.captureStructure();
+    this.after = after;
     this.shape = shape;
-    this.forward = `${shape.label()} created with ${ordered.length} children`;
-    this.backward = `${shape.label()} removed`;
+    this.forward = forward;
+    this.backward = backward;
     this.executed = true;
     return { message: this.forward, warnings: [], effect: "record" };
   }

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { EditorSession } from "../src/app/EditorSession";
+import type { EditorSession } from "../src/app/EditorSession";
+import { createDefaultRuntime } from "../src/app/DefaultRuntime";
 
 const fixtures = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "fixtures");
 
@@ -20,7 +21,7 @@ const OTHER_TREE = `svg (400x300)
 const MINIMAL = readFileSync(path.join(fixtures, "minimal.svg"), "utf8");
 
 function session(): EditorSession {
-  return new EditorSession();
+  return createDefaultRuntime().createSession();
 }
 
 function run(editor: EditorSession, line: string): string[] {
@@ -426,14 +427,15 @@ describe("svg io", { concurrency: 1 }, () => {
       assertNoTemporary(dir);
 
       writeFileSync(path.join(dir, "old.svg"), "old", "utf8");
-      chmodSync(dir, 0o555);
+      const target = process.platform === "win32" ? path.join(dir, "old.svg") : dir;
+      chmodSync(target, 0o555);
       try {
         const old = path.join(dir, "old.svg");
         assert.deepEqual(run(editor, `save ${quote(old)}`), [`error: cannot write file: ${old}`]);
         assert.equal(readFileSync(old, "utf8"), "old");
         assert.equal(fingerprint(editor), before);
       } finally {
-        chmodSync(dir, 0o755);
+        chmodSync(target, 0o755);
       }
     });
   });

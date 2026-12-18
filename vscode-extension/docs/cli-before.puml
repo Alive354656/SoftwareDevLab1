@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+title Phase 1  /  命令与图形由两张固定表决定
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 20
+skinparam titleFontColor #153450
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam componentStyle rectangle
+skinparam componentBorderColor #5883AC
+skinparam componentBackgroundColor #E9F3FF
+skinparam arrowColor #456580
+skinparam arrowFontColor #385671
+skinparam arrowFontSize 14
+skinparam defaultTextAlignment center
+skinparam nodesep 30
+skinparam ranksep 35
+skinparam padding 7
+
+component "**EditorSession**\n解析输入，维护文档与撤销历史" as Session
+component "**CommandRegistry**\n按名称查找 19 个内置命令" as Commands #FFF3DB;line:BA8734
+component "**ReadCommand → SvgReader**\n把 XML 读成编辑对象" as Read
+component "**ShapeFactory**\n按类型查找 6 种内置图形" as Shapes #FFF3DB;line:BA8734
+component "**SetCommand**\n查找目标图形" as SetCmd
+component "**Shape.setAttribute**\n按图形规则修改字段" as SetAttr
+component "**TreeCommand**\n请求整棵树或子树" as Tree
+component "**Document → TreeText**\n输出带缩进的树形文本" as Text #E0F5EC;line:39826B
+
+Session --> Commands : 创建命令
+Commands --> Read : read
+Commands --> SetCmd : set
+Commands --> Tree : tree
+Read --> Shapes : 构造图形
+SetCmd --> SetAttr : 写入属性
+Tree --> Text : renderTree()
+@enduml

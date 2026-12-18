@@ -1,0 +1,861 @@
+{
+  "typescript": "5.9.3",
+  "delta": {
+    "kernel": 236,
+    "assembly": 65,
+    "builtin": -39,
+    "optional": 88,
+    "vscode": 23,
+    "cli": 350
+  },
+  "base": {
+    "commit": "46fe81a4e35544cc4bea74e367e0e157513b6cbc",
+    "totals": {
+      "kernel": {
+        "lines": 1322,
+        "cc": 336
+      },
+      "assembly": {
+        "lines": 12,
+        "cc": 1
+      },
+      "builtin": {
+        "lines": 1717,
+        "cc": 411
+      }
+    },
+    "files": [
+      {
+        "path": "src/app/EditorSession.ts",
+        "group": "kernel",
+        "lines": 69,
+        "cc": 17
+      },
+      {
+        "path": "src/app/Program.ts",
+        "group": "assembly",
+        "lines": 12,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/CommandLineParser.ts",
+        "group": "kernel",
+        "lines": 57,
+        "cc": 20
+      },
+      {
+        "path": "src/cli/LineSyntaxError.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/ParsedLine.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/Repl.ts",
+        "group": "kernel",
+        "lines": 37,
+        "cc": 9
+      },
+      {
+        "path": "src/command/AddToCommand.ts",
+        "group": "builtin",
+        "lines": 68,
+        "cc": 18
+      },
+      {
+        "path": "src/command/BackCommand.ts",
+        "group": "builtin",
+        "lines": 49,
+        "cc": 12
+      },
+      {
+        "path": "src/command/CanvasCommand.ts",
+        "group": "builtin",
+        "lines": 36,
+        "cc": 10
+      },
+      {
+        "path": "src/command/Command.ts",
+        "group": "kernel",
+        "lines": 20,
+        "cc": 5
+      },
+      {
+        "path": "src/command/CommandError.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/command/CommandHistory.ts",
+        "group": "kernel",
+        "lines": 70,
+        "cc": 15
+      },
+      {
+        "path": "src/command/CommandRegistry.ts",
+        "group": "kernel",
+        "lines": 54,
+        "cc": 2
+      },
+      {
+        "path": "src/command/CreateCommand.ts",
+        "group": "builtin",
+        "lines": 99,
+        "cc": 24
+      },
+      {
+        "path": "src/command/DeleteCommand.ts",
+        "group": "builtin",
+        "lines": 55,
+        "cc": 13
+      },
+      {
+        "path": "src/command/EditorContext.ts",
+        "group": "kernel",
+        "lines": 15,
+        "cc": 2
+      },
+      {
+        "path": "src/command/FrontCommand.ts",
+        "group": "builtin",
+        "lines": 51,
+        "cc": 12
+      },
+      {
+        "path": "src/command/GroupCommand.ts",
+        "group": "builtin",
+        "lines": 89,
+        "cc": 25
+      },
+      {
+        "path": "src/command/HelpCommand.ts",
+        "group": "builtin",
+        "lines": 21,
+        "cc": 4
+      },
+      {
+        "path": "src/command/HelpText.ts",
+        "group": "kernel",
+        "lines": 28,
+        "cc": 1
+      },
+      {
+        "path": "src/command/InitCommand.ts",
+        "group": "builtin",
+        "lines": 33,
+        "cc": 12
+      },
+      {
+        "path": "src/command/MoveCommand.ts",
+        "group": "builtin",
+        "lines": 41,
+        "cc": 9
+      },
+      {
+        "path": "src/command/ReadCommand.ts",
+        "group": "builtin",
+        "lines": 31,
+        "cc": 6
+      },
+      {
+        "path": "src/command/RedoCommand.ts",
+        "group": "builtin",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "src/command/SaveCommand.ts",
+        "group": "builtin",
+        "lines": 33,
+        "cc": 10
+      },
+      {
+        "path": "src/command/ScaleCommand.ts",
+        "group": "builtin",
+        "lines": 43,
+        "cc": 9
+      },
+      {
+        "path": "src/command/SetCommand.ts",
+        "group": "builtin",
+        "lines": 46,
+        "cc": 11
+      },
+      {
+        "path": "src/command/ShowCommand.ts",
+        "group": "builtin",
+        "lines": 18,
+        "cc": 4
+      },
+      {
+        "path": "src/command/TreeCommand.ts",
+        "group": "builtin",
+        "lines": 16,
+        "cc": 4
+      },
+      {
+        "path": "src/command/UndoCommand.ts",
+        "group": "builtin",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "src/command/UngroupCommand.ts",
+        "group": "builtin",
+        "lines": 70,
+        "cc": 17
+      },
+      {
+        "path": "src/io/SvgReader.ts",
+        "group": "kernel",
+        "lines": 228,
+        "cc": 68
+      },
+      {
+        "path": "src/io/SvgWriter.ts",
+        "group": "kernel",
+        "lines": 27,
+        "cc": 4
+      },
+      {
+        "path": "src/model/Circle.ts",
+        "group": "builtin",
+        "lines": 147,
+        "cc": 33
+      },
+      {
+        "path": "src/model/Document.ts",
+        "group": "kernel",
+        "lines": 275,
+        "cc": 81
+      },
+      {
+        "path": "src/model/ElementData.ts",
+        "group": "kernel",
+        "lines": 20,
+        "cc": 4
+      },
+      {
+        "path": "src/model/Ellipse.ts",
+        "group": "builtin",
+        "lines": 166,
+        "cc": 37
+      },
+      {
+        "path": "src/model/Group.ts",
+        "group": "builtin",
+        "lines": 105,
+        "cc": 32
+      },
+      {
+        "path": "src/model/Line.ts",
+        "group": "builtin",
+        "lines": 167,
+        "cc": 37
+      },
+      {
+        "path": "src/model/ModelError.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/model/NumberText.ts",
+        "group": "kernel",
+        "lines": 24,
+        "cc": 8
+      },
+      {
+        "path": "src/model/Rect.ts",
+        "group": "builtin",
+        "lines": 166,
+        "cc": 37
+      },
+      {
+        "path": "src/model/Shape.ts",
+        "group": "kernel",
+        "lines": 250,
+        "cc": 74
+      },
+      {
+        "path": "src/model/ShapeFactory.ts",
+        "group": "kernel",
+        "lines": 59,
+        "cc": 9
+      },
+      {
+        "path": "src/model/Text.ts",
+        "group": "builtin",
+        "lines": 147,
+        "cc": 31
+      },
+      {
+        "path": "src/model/TreeNode.ts",
+        "group": "kernel",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "src/model/TreeText.ts",
+        "group": "kernel",
+        "lines": 46,
+        "cc": 10
+      },
+      {
+        "path": "src/model/XmlText.ts",
+        "group": "kernel",
+        "lines": 12,
+        "cc": 2
+      }
+    ]
+  },
+  "target": {
+    "commit": "2e498bf946a446113e54e968ca0d6492b105582a",
+    "totals": {
+      "optional": {
+        "lines": 257,
+        "cc": 88
+      },
+      "kernel": {
+        "lines": 2047,
+        "cc": 572
+      },
+      "assembly": {
+        "lines": 266,
+        "cc": 66
+      },
+      "builtin": {
+        "lines": 1589,
+        "cc": 372
+      },
+      "vscode": {
+        "lines": 124,
+        "cc": 23
+      }
+    },
+    "files": [
+      {
+        "path": "plugins/box-attributes/BoxAttributes.ts",
+        "group": "optional",
+        "lines": 26,
+        "cc": 11
+      },
+      {
+        "path": "plugins/box-attributes/BoxAttributesPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/box-tag/BoxTagPlugin.ts",
+        "group": "optional",
+        "lines": 9,
+        "cc": 4
+      },
+      {
+        "path": "plugins/box/Box.ts",
+        "group": "optional",
+        "lines": 38,
+        "cc": 6
+      },
+      {
+        "path": "plugins/box/BoxPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/dir/DirCommand.ts",
+        "group": "optional",
+        "lines": 38,
+        "cc": 16
+      },
+      {
+        "path": "plugins/dir/DirPlugin.ts",
+        "group": "optional",
+        "lines": 16,
+        "cc": 3
+      },
+      {
+        "path": "plugins/dir/DirectoryReader.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 0
+      },
+      {
+        "path": "plugins/dir/NodeDirectoryReader.ts",
+        "group": "optional",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStarDecorator.ts",
+        "group": "optional",
+        "lines": 51,
+        "cc": 32
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStarPlugin.ts",
+        "group": "optional",
+        "lines": 7,
+        "cc": 1
+      },
+      {
+        "path": "plugins/stats/StatsCommand.ts",
+        "group": "optional",
+        "lines": 28,
+        "cc": 9
+      },
+      {
+        "path": "plugins/stats/StatsPlugin.ts",
+        "group": "optional",
+        "lines": 13,
+        "cc": 2
+      },
+      {
+        "path": "src/api/AttributeHandler.ts",
+        "group": "kernel",
+        "lines": 13,
+        "cc": 0
+      },
+      {
+        "path": "src/api/Command.ts",
+        "group": "kernel",
+        "lines": 17,
+        "cc": 0
+      },
+      {
+        "path": "src/api/DocumentView.ts",
+        "group": "kernel",
+        "lines": 17,
+        "cc": 0
+      },
+      {
+        "path": "src/api/DuplicateRegistrationError.ts",
+        "group": "kernel",
+        "lines": 11,
+        "cc": 1
+      },
+      {
+        "path": "src/api/PluginContext.ts",
+        "group": "kernel",
+        "lines": 23,
+        "cc": 0
+      },
+      {
+        "path": "src/api/ShapeProvider.ts",
+        "group": "kernel",
+        "lines": 15,
+        "cc": 0
+      },
+      {
+        "path": "src/api/TreeDecorator.ts",
+        "group": "kernel",
+        "lines": 10,
+        "cc": 0
+      },
+      {
+        "path": "src/api/index.ts",
+        "group": "kernel",
+        "lines": 14,
+        "cc": 0
+      },
+      {
+        "path": "src/api/sharedInstanceCheck.ts",
+        "group": "kernel",
+        "lines": 14,
+        "cc": 6
+      },
+      {
+        "path": "src/app/DefaultRuntime.ts",
+        "group": "assembly",
+        "lines": 22,
+        "cc": 4
+      },
+      {
+        "path": "src/app/EditorSession.ts",
+        "group": "kernel",
+        "lines": 115,
+        "cc": 30
+      },
+      {
+        "path": "src/app/PluginLoader.ts",
+        "group": "assembly",
+        "lines": 132,
+        "cc": 53
+      },
+      {
+        "path": "src/app/Program.ts",
+        "group": "assembly",
+        "lines": 22,
+        "cc": 5
+      },
+      {
+        "path": "src/app/codePlugins.ts",
+        "group": "assembly",
+        "lines": 23,
+        "cc": 1
+      },
+      {
+        "path": "src/app/defaultCommands.ts",
+        "group": "assembly",
+        "lines": 52,
+        "cc": 2
+      },
+      {
+        "path": "src/app/defaultShapes.ts",
+        "group": "assembly",
+        "lines": 15,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/CommandLineParser.ts",
+        "group": "kernel",
+        "lines": 57,
+        "cc": 20
+      },
+      {
+        "path": "src/cli/LineSyntaxError.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/ParsedLine.ts",
+        "group": "kernel",
+        "lines": 6,
+        "cc": 1
+      },
+      {
+        "path": "src/cli/Repl.ts",
+        "group": "kernel",
+        "lines": 37,
+        "cc": 9
+      },
+      {
+        "path": "src/command/AddToCommand.ts",
+        "group": "builtin",
+        "lines": 69,
+        "cc": 19
+      },
+      {
+        "path": "src/command/BackCommand.ts",
+        "group": "builtin",
+        "lines": 52,
+        "cc": 13
+      },
+      {
+        "path": "src/command/CanvasCommand.ts",
+        "group": "builtin",
+        "lines": 37,
+        "cc": 10
+      },
+      {
+        "path": "src/command/Command.ts",
+        "group": "kernel",
+        "lines": 19,
+        "cc": 4
+      },
+      {
+        "path": "src/command/CommandError.ts",
+        "group": "kernel",
+        "lines": 8,
+        "cc": 1
+      },
+      {
+        "path": "src/command/CommandHistory.ts",
+        "group": "kernel",
+        "lines": 70,
+        "cc": 15
+      },
+      {
+        "path": "src/command/CommandRegistry.ts",
+        "group": "kernel",
+        "lines": 16,
+        "cc": 5
+      },
+      {
+        "path": "src/command/CreateCommand.ts",
+        "group": "builtin",
+        "lines": 98,
+        "cc": 24
+      },
+      {
+        "path": "src/command/DeleteCommand.ts",
+        "group": "builtin",
+        "lines": 56,
+        "cc": 14
+      },
+      {
+        "path": "src/command/EditorContext.ts",
+        "group": "kernel",
+        "lines": 22,
+        "cc": 2
+      },
+      {
+        "path": "src/command/FieldCommand.ts",
+        "group": "kernel",
+        "lines": 59,
+        "cc": 14
+      },
+      {
+        "path": "src/command/FrontCommand.ts",
+        "group": "builtin",
+        "lines": 54,
+        "cc": 13
+      },
+      {
+        "path": "src/command/GroupCommand.ts",
+        "group": "builtin",
+        "lines": 98,
+        "cc": 28
+      },
+      {
+        "path": "src/command/HelpCommand.ts",
+        "group": "builtin",
+        "lines": 17,
+        "cc": 3
+      },
+      {
+        "path": "src/command/HelpText.ts",
+        "group": "kernel",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "src/command/InitCommand.ts",
+        "group": "builtin",
+        "lines": 31,
+        "cc": 11
+      },
+      {
+        "path": "src/command/MoveCommand.ts",
+        "group": "builtin",
+        "lines": 19,
+        "cc": 3
+      },
+      {
+        "path": "src/command/ReadCommand.ts",
+        "group": "builtin",
+        "lines": 29,
+        "cc": 5
+      },
+      {
+        "path": "src/command/RedoCommand.ts",
+        "group": "builtin",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "src/command/SaveCommand.ts",
+        "group": "builtin",
+        "lines": 34,
+        "cc": 10
+      },
+      {
+        "path": "src/command/ScaleCommand.ts",
+        "group": "builtin",
+        "lines": 20,
+        "cc": 3
+      },
+      {
+        "path": "src/command/SetCommand.ts",
+        "group": "builtin",
+        "lines": 27,
+        "cc": 6
+      },
+      {
+        "path": "src/command/ShowCommand.ts",
+        "group": "builtin",
+        "lines": 18,
+        "cc": 4
+      },
+      {
+        "path": "src/command/TreeCommand.ts",
+        "group": "builtin",
+        "lines": 16,
+        "cc": 3
+      },
+      {
+        "path": "src/command/UndoCommand.ts",
+        "group": "builtin",
+        "lines": 10,
+        "cc": 2
+      },
+      {
+        "path": "src/command/UngroupCommand.ts",
+        "group": "builtin",
+        "lines": 76,
+        "cc": 19
+      },
+      {
+        "path": "src/core/AttributeDispatcher.ts",
+        "group": "kernel",
+        "lines": 64,
+        "cc": 27
+      },
+      {
+        "path": "src/core/DocumentSnapshot.ts",
+        "group": "kernel",
+        "lines": 40,
+        "cc": 8
+      },
+      {
+        "path": "src/core/ExtensionRegistry.ts",
+        "group": "kernel",
+        "lines": 53,
+        "cc": 10
+      },
+      {
+        "path": "src/core/RegistrationBatch.ts",
+        "group": "kernel",
+        "lines": 117,
+        "cc": 40
+      },
+      {
+        "path": "src/core/TreeDecorations.ts",
+        "group": "kernel",
+        "lines": 67,
+        "cc": 27
+      },
+      {
+        "path": "src/io/SvgReader.ts",
+        "group": "kernel",
+        "lines": 227,
+        "cc": 69
+      },
+      {
+        "path": "src/io/SvgWriter.ts",
+        "group": "kernel",
+        "lines": 27,
+        "cc": 4
+      },
+      {
+        "path": "src/model/Circle.ts",
+        "group": "builtin",
+        "lines": 147,
+        "cc": 33
+      },
+      {
+        "path": "src/model/ContainerShape.ts",
+        "group": "kernel",
+        "lines": 119,
+        "cc": 45
+      },
+      {
+        "path": "src/model/Document.ts",
+        "group": "kernel",
+        "lines": 296,
+        "cc": 88
+      },
+      {
+        "path": "src/model/ElementData.ts",
+        "group": "kernel",
+        "lines": 20,
+        "cc": 4
+      },
+      {
+        "path": "src/model/Ellipse.ts",
+        "group": "builtin",
+        "lines": 166,
+        "cc": 37
+      },
+      {
+        "path": "src/model/Group.ts",
+        "group": "builtin",
+        "lines": 25,
+        "cc": 5
+      },
+      {
+        "path": "src/model/Line.ts",
+        "group": "builtin",
+        "lines": 167,
+        "cc": 37
+      },
+      {
+        "path": "src/model/ModelError.ts",
+        "group": "kernel",
+        "lines": 8,
+        "cc": 1
+      },
+      {
+        "path": "src/model/NumberText.ts",
+        "group": "kernel",
+        "lines": 24,
+        "cc": 8
+      },
+      {
+        "path": "src/model/Rect.ts",
+        "group": "builtin",
+        "lines": 166,
+        "cc": 37
+      },
+      {
+        "path": "src/model/Shape.ts",
+        "group": "kernel",
+        "lines": 267,
+        "cc": 79
+      },
+      {
+        "path": "src/model/ShapeFactory.ts",
+        "group": "kernel",
+        "lines": 93,
+        "cc": 37
+      },
+      {
+        "path": "src/model/Text.ts",
+        "group": "builtin",
+        "lines": 147,
+        "cc": 31
+      },
+      {
+        "path": "src/model/TreeNode.ts",
+        "group": "kernel",
+        "lines": 8,
+        "cc": 1
+      },
+      {
+        "path": "src/model/TreeText.ts",
+        "group": "kernel",
+        "lines": 46,
+        "cc": 11
+      },
+      {
+        "path": "src/model/XmlText.ts",
+        "group": "kernel",
+        "lines": 12,
+        "cc": 2
+      },
+      {
+        "path": "vscode-extension/src/SvgDecorationProvider.ts",
+        "group": "vscode",
+        "lines": 30,
+        "cc": 9
+      },
+      {
+        "path": "vscode-extension/src/SvgOutlineParser.ts",
+        "group": "vscode",
+        "lines": 47,
+        "cc": 6
+      },
+      {
+        "path": "vscode-extension/src/SvgOutlineProvider.ts",
+        "group": "vscode",
+        "lines": 36,
+        "cc": 7
+      },
+      {
+        "path": "vscode-extension/src/extension.ts",
+        "group": "vscode",
+        "lines": 11,
+        "cc": 1
+      }
+    ]
+  }
+}
